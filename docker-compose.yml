@@ -1,0 +1,34 @@
+# Voice services for Home Assistant on a Raspberry Pi 5.
+# Add these to an existing compose file, or run this one on its own.
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    restart: unless-stopped
+    network_mode: host  # needed so Home Assistant can discover the Echo on the LAN
+    environment:
+      TZ: "America/Chicago"
+    volumes:
+      - ./homeassistant/config:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+
+  whisper:
+    image: rhasspy/wyoming-whisper:latest
+    container_name: whisper
+    restart: unless-stopped
+    command: --model auto --language en
+    volumes:
+      - ./whisper-data:/data
+    ports:
+      - "127.0.0.1:10300:10300"
+
+  piper:
+    image: rhasspy/wyoming-piper:latest
+    container_name: piper
+    restart: unless-stopped
+    command: --voice en_US-lessac-medium
+    volumes:
+      - ./piper-data:/data
+    ports:
+      - "127.0.0.1:10200:10200"

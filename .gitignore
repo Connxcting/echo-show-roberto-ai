@@ -1,0 +1,4 @@
+homeassistant/
+whisper-data/
+piper-data/
+.env
