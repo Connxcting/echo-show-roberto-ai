@@ -65,7 +65,7 @@ The assistant's name is Roberto. Its prompt sets a personality and a few rules f
 
 ## Next
 
-- A custom "Hey Roberto" wake word, trained with [wakesmith](https://github.com/HuskerMinion/wakesmith)
+- Renaming the assistant to Jarvis (built-in "Hey Jarvis" wake word) and five AI engineering projects on top of it: see [ROADMAP.md](ROADMAP.md)
 
 ## Credits
 
