@@ -18,7 +18,7 @@ from typing import Dict, List, Any, Optional, Tuple
 HERE = Path(__file__).resolve().parent
 
 # Persona rules for spoken answers
-MAX_SENTENCES = 2
+MAX_SENTENCES = 4  # the Roberto prompt: "most replies are one or two sentences, up to four when needed"
 FORBIDDEN_PATTERNS = [
     (r"^\s*[-*+]\s", "bullet list"),
     (r"^\s*\d+\.\s", "numbered list"),

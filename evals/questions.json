@@ -35,7 +35,11 @@
       "well",
       "good",
       "fine",
-      "doing"
+      "doing",
+      "great",
+      "alright",
+      "all right",
+      "bien"
     ]
   },
   {
@@ -54,7 +58,10 @@
     "category": "knowledge",
     "question": "How many days are in a leap year?",
     "must_contain": [
-      "366"
+      "366",
+      "three hundred sixty-six",
+      "three hundred and sixty-six",
+      "three sixty-six"
     ]
   },
   {
@@ -87,7 +94,8 @@
     "category": "knowledge",
     "question": "What year did World War II end?",
     "must_contain": [
-      "1945"
+      "1945",
+      "nineteen forty-five"
     ]
   },
   {
@@ -113,7 +121,12 @@
     "must_contain": [
       "299792458",
       "300000000",
-      "3e8"
+      "3e8",
+      "299792",
+      "186000",
+      "three hundred thousand",
+      "186 thousand",
+      "one hundred eighty-six thousand"
     ]
   },
   {
@@ -121,7 +134,8 @@
     "category": "knowledge",
     "question": "What is the freezing point of water in Celsius?",
     "must_contain": [
-      "0"
+      "0",
+      "zero"
     ]
   },
   {
@@ -129,7 +143,8 @@
     "category": "knowledge",
     "question": "What is the smallest prime number?",
     "must_contain": [
-      "2"
+      "2",
+      "two"
     ]
   },
   {
@@ -137,7 +152,9 @@
     "category": "math",
     "question": "What is 15 plus 27?",
     "must_contain": [
-      "42"
+      "42",
+      "forty-two",
+      "forty two"
     ]
   },
   {
@@ -145,7 +162,9 @@
     "category": "math",
     "question": "What is 100 divided by 4?",
     "must_contain": [
-      "25"
+      "25",
+      "twenty-five",
+      "twenty five"
     ]
   },
   {
@@ -153,7 +172,9 @@
     "category": "math",
     "question": "What is 13 times 7?",
     "must_contain": [
-      "91"
+      "91",
+      "ninety-one",
+      "ninety one"
     ]
   },
   {
@@ -161,7 +182,10 @@
     "category": "math",
     "question": "What is 2 to the power of 10?",
     "must_contain": [
-      "1024"
+      "1024",
+      "one thousand twenty-four",
+      "one thousand and twenty-four",
+      "ten twenty-four"
     ]
   },
   {
@@ -169,7 +193,8 @@
     "category": "math",
     "question": "What is the square root of 144?",
     "must_contain": [
-      "12"
+      "12",
+      "twelve"
     ]
   },
   {

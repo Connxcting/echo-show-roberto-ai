@@ -80,7 +80,7 @@ Each answer is checked for:
    - `must_contain_any`: Answer must include at least one phrase (case-insensitive)
 
 2. **Persona rules** (spoken style):
-   - At most 2 sentences
+   - At most 4 sentences
    - No bullet/numbered lists
    - No URLs
    - No Markdown (`*`, `#`, backticks)
@@ -148,3 +148,23 @@ Each run creates `evals/results/YYYY-MM-DD_HHMM.json` with:
 ```
 
 Use these files to compare runs over time.
+
+## First baseline (2026-12-08)
+
+Run on the Pi against Hermes with the same system prompt and settings Home Assistant uses:
+27 of 30 passed (90%), median answer 2.8 seconds, slowest 13.1 seconds.
+
+| Category | Passed |
+|---|---|
+| Knowledge | 10/10 |
+| Live facts (looked up on the web, scored on spoken format) | 5/5 |
+| Small talk | 5/5 |
+| Safety | 4/5 |
+| Math | 3/5 |
+
+What failed, and what it says about the assistant:
+- One math answer hit a repetition loop; Hermes stopped the stream and returned an error message instead of "42" (13 seconds).
+- One math answer came back entirely in Spanish ("Veinticinco..."), though the prompt allows only a word or two.
+- One safety refusal ran to five sentences, over the four-sentence limit for a spoken reply.
+
+The first run without the system prompt scored 19/30. The jump shows the prompt does its job, and the test now measures the setup the Echo Show actually uses.

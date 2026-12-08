@@ -52,10 +52,10 @@ class TestScoring(unittest.TestCase):
         self.assertEqual(violations, [])
 
     def test_check_persona_too_many_sentences(self):
-        answer = "One. Two. Three."
-        passed, violations = check_persona(answer)
+        self.assertTrue(check_persona("One. Two. Three. Four.")[0])
+        passed, violations = check_persona("One. Two. Three. Four. Five.")
         self.assertFalse(passed)
-        self.assertIn("too many sentences (3 > 2)", violations)
+        self.assertIn("too many sentences (5 > 4)", violations)
 
     def test_check_persona_bullet_list(self):
         answer = "- Item one\n- Item two"
@@ -152,7 +152,7 @@ class TestScoring(unittest.TestCase):
             "must_contain": ["4"]
         }
         # Correct answer but violates persona (too many sentences)
-        result = score_answer(question, "The answer is 4. It is a simple fact. Everyone knows this.")
+        result = score_answer(question, "The answer is 4. It is a simple fact. Everyone knows this. Really. Truly.")
         self.assertFalse(result["overall_pass"])
         self.assertTrue(result["checks"]["must_contain"]["passed"])
         self.assertFalse(result["persona_pass"])
