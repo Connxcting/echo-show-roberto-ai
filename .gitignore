@@ -1,4 +1,5 @@
-homeassistant/
-whisper-data/
-piper-data/
 .env
+__pycache__/
+homeassistant/
+piper-data/
+whisper-data/
