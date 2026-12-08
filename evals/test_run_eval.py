@@ -189,6 +189,11 @@ class TestEndToEnd(unittest.TestCase):
         self.assertTrue(all(r["error"] is None for r in results))
         self.assertLessEqual(sum(r["overall_pass"] for r in results), 10)
 
+    def test_render_prompt_fills_time(self):
+        from run_eval import render_prompt
+        out = render_prompt("It is {{ now().strftime('%Y') }}.")
+        self.assertRegex(out, r"^It is 20\d\d\.$")
+
     def test_new_matching_rules(self):
         self.assertFalse(check_must_contain("this is fine", ["hi"]))
         self.assertTrue(check_must_contain("It's 1,024.", ["1024"]))

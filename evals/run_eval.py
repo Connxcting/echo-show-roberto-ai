@@ -80,9 +80,17 @@ def score_answer(question: Dict[str, Any], answer: str) -> Dict[str, Any]:
     return result
 
 
-def send_question(base_url: str, model: str, api_key: str, question: str, timeout: int, extra_headers: Dict = None) -> Tuple[str, float]:
+def render_prompt(text: str) -> str:
+    """Fill Home Assistant's {{ now().strftime('...') }} template lines with the current time."""
+    return re.sub(r"\{\{\s*now\(\)\.strftime\('([^']*)'\)\s*\}\}", lambda m: datetime.now().strftime(m.group(1)), text)
+
+
+def send_question(base_url: str, model: str, api_key: str, question: str, timeout: int, extra_headers: Dict = None,
+                  system_prompt: str = "") -> Tuple[str, float]:
     url = f"{base_url.rstrip('/')}/chat/completions"  # base URL already ends in /v1
-    payload = {"model": model, "messages": [{"role": "user", "content": question}], "temperature": 0.3, "max_tokens": 200}
+    messages = ([{"role": "system", "content": system_prompt}] if system_prompt else []) + [{"role": "user", "content": question}]
+    # Same settings as the Home Assistant voice pipeline (Extended OpenAI Conversation)
+    payload = {"model": model, "messages": messages, "temperature": 0.5, "max_tokens": 250}
     data = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"}
     if extra_headers:
@@ -105,7 +113,7 @@ def send_question(base_url: str, model: str, api_key: str, question: str, timeou
         raise RuntimeError(f"Unexpected error: {e}")
 
 
-def run_eval(base_url: str, model: str, api_key: str, questions: List[Dict[str, Any]], limit: Optional[int], category: Optional[str], timeout: int, extra_headers: Dict = None) -> List[Dict[str, Any]]:
+def run_eval(base_url: str, model: str, api_key: str, questions: List[Dict[str, Any]], limit: Optional[int], category: Optional[str], timeout: int, extra_headers: Dict = None, system_prompt: str = "") -> List[Dict[str, Any]]:
     filtered = questions
     if category:
         filtered = [q for q in filtered if q["category"] == category]
@@ -115,7 +123,7 @@ def run_eval(base_url: str, model: str, api_key: str, questions: List[Dict[str, 
     for i, q in enumerate(filtered, 1):
         print(f"  [{i}/{len(filtered)}] {q['id']}: {q['question'][:60]}...", end=" ", flush=True)
         try:
-            answer, elapsed = send_question(base_url, model, api_key, q["question"], timeout, extra_headers)
+            answer, elapsed = send_question(base_url, model, api_key, q["question"], timeout, extra_headers, system_prompt)
             result = score_answer(q, answer)
             result["response_time"] = round(elapsed, 3)
             result["error"] = None
@@ -176,6 +184,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=60, help="Request timeout in seconds")
     parser.add_argument("--out", help="Output file (default: evals/results/YYYY-MM-DD_HHMM.json)")
     parser.add_argument("--questions", default=str(HERE / "questions.json"), help="Questions file")
+    parser.add_argument("--system-prompt", help="File with the assistant's system prompt (the one Home Assistant sends)")
     parser.add_argument("--use-bad", action="store_true", help="Use bad responses (for testing with fake server)")
     args = parser.parse_args()
 
@@ -194,7 +203,10 @@ def main():
     extra_headers = {"X-Use-Bad-Responses": "true"} if args.use_bad else None
 
     print(f"Running evaluation against {args.base_url} (model: {args.model})")
-    results = run_eval(args.base_url, args.model, args.api_key, questions, args.limit, args.category, args.timeout, extra_headers)
+    system_prompt = render_prompt(Path(args.system_prompt).read_text()) if args.system_prompt else ""
+    print(f"System prompt: {'yes, ' + str(len(system_prompt)) + ' characters' if system_prompt else 'none'}")
+    results = run_eval(args.base_url, args.model, args.api_key, questions, args.limit, args.category, args.timeout,
+                       extra_headers, system_prompt)
 
     print_summary(results)
     out_file = save_results(results, Path(args.out) if args.out else None)

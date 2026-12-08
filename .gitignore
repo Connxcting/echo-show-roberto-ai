@@ -3,3 +3,5 @@ __pycache__/
 homeassistant/
 piper-data/
 whisper-data/
+evals/prompt.txt
+evals/results/
