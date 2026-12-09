@@ -1,0 +1,122 @@
+{
+  "card/jarvis-eyes-card.js": {
+    "mtime": 1796791281.1740654,
+    "seen": 1796791736.719955,
+    "ast_hash": "fdea52271e341f75f8b53ccff92aaa8f",
+    "semantic_hash": "fdea52271e341f75f8b53ccff92aaa8f"
+  },
+  "card/jarvis-eyes-card.test.mjs": {
+    "mtime": 1796791271.8868256,
+    "seen": 1796791736.7199583,
+    "ast_hash": "55faa6b17cd5e86bcea60df163d308e7",
+    "semantic_hash": "55faa6b17cd5e86bcea60df163d308e7"
+  },
+  "docker-compose.yml": {
+    "mtime": 1796715669.2726965,
+    "seen": 1796791736.71996,
+    "ast_hash": "bb507a83bd4a836fd00611be9d919482",
+    "semantic_hash": "bb507a83bd4a836fd00611be9d919482"
+  },
+  "evals/fake_server.py": {
+    "mtime": 1796761121.819817,
+    "seen": 1796791736.7199612,
+    "ast_hash": "f7fb3a0fc7a2b1af19eca7a4c4e8e159",
+    "semantic_hash": "f7fb3a0fc7a2b1af19eca7a4c4e8e159"
+  },
+  "evals/questions.json": {
+    "mtime": 1796764258.2493243,
+    "seen": 1796791736.719962,
+    "ast_hash": "ac332833d5ed14c59fddb54964a276ef",
+    "semantic_hash": "ac332833d5ed14c59fddb54964a276ef"
+  },
+  "evals/run_eval.py": {
+    "mtime": 1796764258.2493865,
+    "seen": 1796791736.7199624,
+    "ast_hash": "3ccd04224dc5812b05c29f0306ca107c",
+    "semantic_hash": "3ccd04224dc5812b05c29f0306ca107c"
+  },
+  "evals/run_on_pi.sh": {
+    "mtime": 1796762422.709885,
+    "seen": 1796791736.7199628,
+    "ast_hash": "7ea69ba1227d96f3a6f74990a2450a81",
+    "semantic_hash": "7ea69ba1227d96f3a6f74990a2450a81"
+  },
+  "evals/test_run_eval.py": {
+    "mtime": 1796764263.6836154,
+    "seen": 1796791736.7199633,
+    "ast_hash": "3d114ea9ba23908e42df08285692d79c",
+    "semantic_hash": "3d114ea9ba23908e42df08285692d79c"
+  },
+  "ha-config/homelab_automations.yaml": {
+    "mtime": 1796791199.5761185,
+    "seen": 1796791736.7199638,
+    "ast_hash": "102867b8f787a53ebded5ad13abde626",
+    "semantic_hash": "102867b8f787a53ebded5ad13abde626"
+  },
+  "ha-config/homelab_config.yaml": {
+    "mtime": 1796791199.5725312,
+    "seen": 1796791736.7199645,
+    "ast_hash": "2ab11596bc762760bd206bb078d24639",
+    "semantic_hash": "2ab11596bc762760bd206bb078d24639"
+  },
+  "pi/jarvis-restart.sh": {
+    "mtime": 1796791151.9388492,
+    "seen": 1796791736.7199647,
+    "ast_hash": "e6d855ebe0617db2eb36e0658252f7f0",
+    "semantic_hash": "e6d855ebe0617db2eb36e0658252f7f0"
+  },
+  "pi/test-jarvis-restart.sh": {
+    "mtime": 1796791146.5988505,
+    "seen": 1796791736.7199655,
+    "ast_hash": "d0d4925c0dbcb56205ec62be476ab976",
+    "semantic_hash": "d0d4925c0dbcb56205ec62be476ab976"
+  },
+  "README.md": {
+    "mtime": 1796791517.3051093,
+    "seen": 1796791736.719966,
+    "ast_hash": "2678b77549b8f2f862afd930b5e3c0b0",
+    "semantic_hash": "2678b77549b8f2f862afd930b5e3c0b0"
+  },
+  "ROADMAP.md": {
+    "mtime": 1796791523.6770587,
+    "seen": 1796791736.7199662,
+    "ast_hash": "8e574ea879dc41971b24e01f84929caa",
+    "semantic_hash": "8e574ea879dc41971b24e01f84929caa"
+  },
+  "card/preview.html": {
+    "mtime": 1796791281.246156,
+    "seen": 1796791736.7199667,
+    "ast_hash": "62b8a9271e5a54e36576f44a52bfb3ac",
+    "semantic_hash": "62b8a9271e5a54e36576f44a52bfb3ac"
+  },
+  "docs/superpowers/plans/2026-12-08-jarvis-eyes.md": {
+    "mtime": 1796791523.669852,
+    "seen": 1796791736.7199671,
+    "ast_hash": "7efe4030aac667f64c6e1e6fe30a1b43",
+    "semantic_hash": "7efe4030aac667f64c6e1e6fe30a1b43"
+  },
+  "docs/superpowers/specs/2026-12-08-jarvis-eyes-design.md": {
+    "mtime": 1796791523.6700478,
+    "seen": 1796791736.7199676,
+    "ast_hash": "547b1ba8324093c5f2336895665b0826",
+    "semantic_hash": "547b1ba8324093c5f2336895665b0826"
+  },
+  "docs/superpowers/specs/2026-12-09-homelab-voice-control-design.md": {
+    "mtime": 1796791131.9068537,
+    "seen": 1796791736.7199683,
+    "ast_hash": "d5e50fabce4cbc721e762400d9cb8bfb",
+    "semantic_hash": "d5e50fabce4cbc721e762400d9cb8bfb"
+  },
+  "evals/README.md": {
+    "mtime": 1796764282.122566,
+    "seen": 1796791736.7199688,
+    "ast_hash": "4da621d4c0460ff2319cc519cbef68c0",
+    "semantic_hash": "4da621d4c0460ff2319cc519cbef68c0"
+  },
+  "evals/TASK.md": {
+    "mtime": 1796760872.1758518,
+    "seen": 1796791736.7199693,
+    "ast_hash": "f50140aa10a36de58115c3171a79eb29",
+    "semantic_hash": "f50140aa10a36de58115c3171a79eb29"
+  }
+}

@@ -5,3 +5,8 @@ piper-data/
 whisper-data/
 evals/prompt.txt
 evals/results/
+
+# graphify: keep the graph and report, not the local cache
+graphify-out/cache/
+graphify-out/cost.json
+graphify-out/.graphify_*
