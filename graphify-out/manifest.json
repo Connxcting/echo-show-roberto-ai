@@ -30,10 +30,10 @@
     "semantic_hash": "ac332833d5ed14c59fddb54964a276ef"
   },
   "evals/run_eval.py": {
-    "mtime": 1796764258.2493865,
-    "seen": 1796791736.7199624,
-    "ast_hash": "3ccd04224dc5812b05c29f0306ca107c",
-    "semantic_hash": "3ccd04224dc5812b05c29f0306ca107c"
+    "mtime": 1796791889.9730685,
+    "seen": 1796791900.4383,
+    "ast_hash": "ca86c637f2b691efcb08d44f62ec18ae",
+    "semantic_hash": ""
   },
   "evals/run_on_pi.sh": {
     "mtime": 1796762422.709885,
@@ -114,9 +114,9 @@
     "semantic_hash": "4da621d4c0460ff2319cc519cbef68c0"
   },
   "evals/TASK.md": {
-    "mtime": 1796760872.1758518,
-    "seen": 1796791736.7199693,
-    "ast_hash": "f50140aa10a36de58115c3171a79eb29",
-    "semantic_hash": "f50140aa10a36de58115c3171a79eb29"
+    "mtime": 1796791889.9716523,
+    "seen": 1796791900.4383173,
+    "ast_hash": "ab123d1e02eacda48c67bba4a67887ed",
+    "semantic_hash": ""
   }
 }
