@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Local preview with a fake hass. Open with ?mood=listening (idle|listening|processing|responding|night|offline) -->
+<html><head><meta charset="utf-8"></head><body style="margin:0">
+<script type="module">
+import "./jarvis-eyes-card.js";
+const q = new URLSearchParams(location.search).get("mood") || "idle";
+const sat = { idle: "idle", night: "idle", listening: "listening", processing: "processing", responding: "responding", offline: "unavailable" }[q];
+const card = document.createElement("jarvis-eyes-card");
+card.setConfig({});
+document.body.append(card);
+card.hass = {
+  config: { time_zone: "America/Chicago" },
+  entities: { "sensor.grocy_status": { platform: "uptime_kuma" }, "sensor.vaultwarden_status": { platform: "uptime_kuma" } },
+  states: {
+    "assist_satellite.living_room_roberto_ai_assist_satellite": { state: sat, attributes: {} },
+    "switch.living_room_roberto_ai_night_mode": { state: q === "night" ? "on" : "off", attributes: {} },
+    "weather.home": { state: "partlycloudy", attributes: { temperature: 61.4, temperature_unit: "°F" } },
+    "sensor.grocy_status": { state: q === "offline" ? "down" : "up", attributes: { friendly_name: "Grocy Status" } },
+    "sensor.vaultwarden_status": { state: "up", attributes: { friendly_name: "Vaultwarden Status" } },
+  },
+};
+</script></body></html>

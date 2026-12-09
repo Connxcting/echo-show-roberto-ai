@@ -1,0 +1,149 @@
+// Jarvis eyes: a Lovelace card that draws two animated eyes reacting to the voice satellite,
+// with a strip of time, weather and Uptime Kuma status underneath. No dependencies, no build step.
+
+const DEFAULTS = {
+  satellite: "assist_satellite.living_room_roberto_ai_assist_satellite",
+  weather: "weather.home",
+  night: "switch.living_room_roberto_ai_night_mode",
+};
+
+const MOODS = { idle: "idle", listening: "listening", processing: "thinking", responding: "talking" };
+
+export function moodFor(satState, night) {
+  if (satState === undefined || satState === "unavailable" || satState === "unknown") return "offline";
+  const mood = MOODS[satState] || "idle"; // unknown future states look idle
+  return mood === "idle" && night ? "sleepy" : mood;
+}
+
+export function kumaSummary(hass) {
+  const entities = (hass && hass.entities) || {};
+  const states = (hass && hass.states) || {};
+  const down = [];
+  let total = 0;
+  for (const [id, reg] of Object.entries(entities)) {
+    if (reg.platform !== "uptime_kuma" || !id.endsWith("_status") || !states[id]) continue;
+    total++;
+    if (states[id].state === "down") {
+      const name = states[id].attributes.friendly_name || id;
+      down.push(name.replace(/\s*status$/i, ""));
+    }
+  }
+  return { total, down };
+}
+
+const CONDITIONS = { partlycloudy: "Partly cloudy", "clear-night": "Clear", lightning: "Storms",
+  "lightning-rainy": "Storms", "snowy-rainy": "Sleet", windy: "Windy", "windy-variant": "Windy",
+  exceptional: "Alert" };
+
+function weatherText(st) {
+  if (!st || st.state === "unavailable") return "";
+  const t = st.attributes.temperature;
+  const cond = CONDITIONS[st.state] || st.state.charAt(0).toUpperCase() + st.state.slice(1);
+  return t === undefined ? cond : `${Math.round(t)}${st.attributes.temperature_unit || "°"}  ${cond}`;
+}
+
+const STYLE = `
+:host { display:block; height:100vh; background:#05070b; color:#8fa3b8; overflow:hidden;
+  font-family: system-ui, sans-serif; --eye:#3fe0ff; --glow:18px; --open:1; --s:1; --lx:0px; --ly:0px; }
+.wrap { height:100%; display:flex; flex-direction:column; }
+svg { flex:1; width:100%; min-height:0; }
+.eye { fill:var(--eye); transform-box:fill-box; transform-origin:center;
+  transform: translate(var(--lx), var(--ly)) scale(var(--s), calc(var(--s) * var(--open)));
+  transition: transform .18s ease-out, fill .4s; filter: drop-shadow(0 0 var(--glow) var(--eye)); }
+:host(.blink) .eye { --open:.06 !important; transition: transform .07s; }
+:host([mood=listening]) { --eye:#b8f6ff; --s:1.15; --glow:34px; }
+:host([mood=thinking]) { --eye:#ffb547; --open:.5; }
+:host([mood=thinking]) .eye { animation: dart 1.1s ease-in-out infinite; }
+:host([mood=talking]) { --eye:#4dffc3; }
+:host([mood=talking]) .eye { animation: talk .38s ease-in-out infinite alternate; }
+:host([mood=sleepy]) { --open:.16; --glow:6px; }
+:host([mood=sleepy]) .wrap { opacity:.3; }
+:host([mood=offline]) { --eye:#3a4450; --open:.07; --glow:0px; }
+@keyframes dart { 0%,100% { transform: translate(-55px,-10px) scale(1,.5); } 50% { transform: translate(55px,-10px) scale(1,.5); } }
+@keyframes talk { from { transform: scale(1,1); } to { transform: scale(1.05,.78); } }
+.strip { display:flex; justify-content:space-between; align-items:center; padding:0 48px 28px; font-size:38px; }
+.time { font-size:54px; color:#d6e2ee; font-variant-numeric: tabular-nums; }
+.kuma { font-size:30px; padding:6px 20px; border-radius:999px; background:#0e1a14; color:#5fe39a; }
+.kuma.bad { background:#2a0d0d; color:#ff6b6b; }
+.kuma:empty { display:none; }
+`;
+
+const HTML = `<style>${STYLE}</style><div class="wrap">
+<svg viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-label="Jarvis eyes">
+  <rect class="eye" x="240" y="150" width="170" height="260" rx="85"/>
+  <rect class="eye" x="590" y="150" width="170" height="260" rx="85"/>
+</svg>
+<div class="strip"><span class="time"></span><span class="weather"></span><span class="kuma"></span></div></div>`;
+
+const rand = (a, b) => a + Math.random() * (b - a);
+
+const Base = typeof HTMLElement === "undefined" ? class {} : HTMLElement; // lets node import the pure helpers
+class JarvisEyesCard extends Base {
+  setConfig(config) { this._cfg = { ...DEFAULTS, ...(config || {}) }; }
+  getCardSize() { return 12; }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this.shadowRoot) { this.attachShadow({ mode: "open" }).innerHTML = HTML; }
+    const c = this._cfg || DEFAULTS;
+    const night = hass.states[c.night] && hass.states[c.night].state === "on";
+    const sat = hass.states[c.satellite];
+    const mood = moodFor(sat && sat.state, night);
+    if (this.getAttribute("mood") !== mood) {
+      this.setAttribute("mood", mood);
+      this.style.setProperty("--lx", "0px"); this.style.setProperty("--ly", "0px");
+    }
+    this._setText(".weather", weatherText(hass.states[c.weather]));
+    const k = kumaSummary(hass);
+    const kuma = this.shadowRoot.querySelector(".kuma");
+    const text = k.total === 0 ? "" : k.down.length ? `● ${k.down.length} down: ${k.down.join(", ")}` : `● All ${k.total} up`;
+    this._setText(".kuma", text);
+    kuma.classList.toggle("bad", k.down.length > 0);
+    this._tick();
+  }
+
+  _setText(sel, text) {
+    const el = this.shadowRoot.querySelector(sel);
+    if (el.textContent !== text) el.textContent = text; // skip no-op writes so dashcast sends nothing
+  }
+
+  _tick() {
+    if (!this._hass || !this.shadowRoot) return;
+    const tz = this._hass.config && this._hass.config.time_zone; // dashcast's browser may run in UTC
+    this._setText(".time", new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: tz }));
+  }
+
+  connectedCallback() {
+    this._clock = setInterval(() => this._tick(), 15000);
+    const loop = (fn, a, b) => { const t = setTimeout(() => { fn(); this._timers.delete(t); loop(fn, a, b); }, rand(a, b)); this._timers.add(t); };
+    this._timers = new Set();
+    loop(() => this._blink(), 3000, 7000);
+    loop(() => this._glance(), 7000, 14000);
+  }
+
+  disconnectedCallback() {
+    clearInterval(this._clock);
+    for (const t of this._timers || []) clearTimeout(t);
+  }
+
+  _blink() {
+    const m = this.getAttribute("mood");
+    if (m !== "idle" && m !== "listening") return;
+    this.classList.add("blink");
+    setTimeout(() => this.classList.remove("blink"), 130);
+    if (Math.random() < 0.2) setTimeout(() => { this.classList.add("blink"); setTimeout(() => this.classList.remove("blink"), 130); }, 300);
+  }
+
+  _glance() {
+    if (this.getAttribute("mood") !== "idle") return;
+    const pick = (opts) => opts[Math.floor(Math.random() * opts.length)];
+    this.style.setProperty("--lx", `${pick([-70, -40, 40, 70])}px`);
+    this.style.setProperty("--ly", `${pick([-25, 0, 0, 20])}px`);
+    setTimeout(() => { this.style.setProperty("--lx", "0px"); this.style.setProperty("--ly", "0px"); }, rand(1500, 3500));
+  }
+}
+
+if (typeof customElements !== "undefined" && !customElements.get("jarvis-eyes-card")) {
+  customElements.define("jarvis-eyes-card", JarvisEyesCard);
+  (window.customCards = window.customCards || []).push({ type: "jarvis-eyes-card", name: "Jarvis eyes" });
+}
