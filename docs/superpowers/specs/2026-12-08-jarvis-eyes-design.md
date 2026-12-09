@@ -44,7 +44,7 @@ second server to learn the voice state.
   setting hides Home Assistant's top bar.
 - The card file goes in `~/stack/homeassistant/config/www/` (served at `/local/`). It is registered as a
   dashboard resource.
-- dashcast runs in `~/stack/docker-compose.yml`, bound to the Pi's LAN address `192.168.1.83:9555`. It
+- dashcast runs in `~/stack/docker-compose.yml`, bound to the Pi's LAN address `<pi-lan-ip>:9555`. It
   signs in as a new **non-admin** HA user (he makes the user and the token). The token and key go in
   `~/stack/.env`.
 - Kuma data comes from Home Assistant's own Uptime Kuma integration (he adds it in the UI).

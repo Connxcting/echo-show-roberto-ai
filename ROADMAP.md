@@ -4,6 +4,12 @@ The assistant is now called Jarvis. It keeps Roberto's personality and wakes on 
 
 The plan below takes the five AI engineering projects from a TikTok by @legitalgorithmswithpeter (posted 2026-12-07) and fits each one to this device. Each project is one session or two. The order puts the test harness first, so every later change has a score to compare against.
 
+## Status (2026-12-09)
+
+- Done: step 0 (rename to Jarvis), project 5 (eval harness, baseline 27/30).
+- Done, not in the original list: always-on animated eyes with a weather, Uptime Kuma and Pi health strip, and homelab voice control (status, confirmed restarts, outage alerts). Both are described in the README.
+- Next: re-run the evals after the prompt changes (English only, name Jarvis), then project 4.
+
 ## Step 0: rename to Jarvis (about 10 minutes)
 
 1. In Home Assistant, open the Echo's Assist satellite and set the wake word to **Hey Jarvis**. It runs on microWakeWord, one of the four light models. Plain "Jarvis" also exists but runs on openWakeWord and uses about seven times the processor time.

@@ -13,7 +13,7 @@
 ## Global Constraints
 - Satellite entity: `assist_satellite.living_room_roberto_ai_assist_satellite`. Weather: `weather.home`. Night: `switch.living_room_roberto_ai_night_mode` (on = night).
 - Kuma monitors are found automatically. A monitor is any entity where `hass.entities[id].platform === "uptime_kuma"` and the id ends with `_status`. A monitor counts as down when its state is `down`.
-- dashcast port is bound to `192.168.1.83:9555` only. `HA_URL` is `http://172.18.0.1:8123`. Secrets go in `~/stack/.env`.
+- dashcast port is bound to `<pi-lan-ip>:9555` only. `HA_URL` is `http://172.18.0.1:8123`. Secrets go in `~/stack/.env`.
 - Every edit to HA `.storage` is done with HA stopped, after a `.bak-2026-12-08-eyes` backup.
 - Original eye art only. Hold still when idle (dashcast streams only the changes).
 
@@ -42,7 +42,7 @@
 ### Task 3: Deploy to Home Assistant
 - [ ] Copy the card to `~/stack/homeassistant/config/www/` with `docker cp`.
 - [ ] Stop HA and back up `.storage`. Add a `lovelace_resources` item `/local/jarvis-eyes-card.js?v=1` (module). Add the `lovelace_dashboards` item `jarvis-eyes` (require_admin false). Add `lovelace.jarvis_eyes` with a panel view holding the card. Start HA.
-- [ ] Verify: `curl http://192.168.1.83:8123/local/jarvis-eyes-card.js` returns 200.
+- [ ] Verify: `curl http://<pi-lan-ip>:8123/local/jarvis-eyes-card.js` returns 200.
 
 ### Task 4: dashcast
 - [ ] Back up the compose file. Add the `dashcast` service. Add `DASHCAST_KEY` (from `openssl rand -base64 24`) to `.env`. Leave `HA_TOKEN` empty until the user makes the non-admin user.
