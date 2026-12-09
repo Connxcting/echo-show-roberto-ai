@@ -140,10 +140,16 @@ class JarvisEyesCard extends Base {
     this._setText(".time", new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: tz }));
   }
 
+  _later(fn, ms) { // every timeout is tracked so disconnect stops all of them
+    const t = setTimeout(() => { this._timers.delete(t); fn(); }, ms);
+    this._timers.add(t);
+  }
+
   connectedCallback() {
+    this.disconnectedCallback(); // never run two sets of timers
     this._clock = setInterval(() => this._tick(), 15000);
-    const loop = (fn, a, b) => { const t = setTimeout(() => { fn(); this._timers.delete(t); loop(fn, a, b); }, rand(a, b)); this._timers.add(t); };
     this._timers = new Set();
+    const loop = (fn, a, b) => this._later(() => { fn(); loop(fn, a, b); }, rand(a, b));
     loop(() => this._blink(), 3000, 7000);
     loop(() => this._glance(), 7000, 14000);
   }
@@ -151,14 +157,15 @@ class JarvisEyesCard extends Base {
   disconnectedCallback() {
     clearInterval(this._clock);
     for (const t of this._timers || []) clearTimeout(t);
+    this._timers = new Set();
   }
 
   _blink() {
     const m = this.getAttribute("mood");
     if (m !== "idle" && m !== "listening") return;
     this.classList.add("blink");
-    setTimeout(() => this.classList.remove("blink"), 130);
-    if (Math.random() < 0.2) setTimeout(() => { this.classList.add("blink"); setTimeout(() => this.classList.remove("blink"), 130); }, 300);
+    this._later(() => this.classList.remove("blink"), 130);
+    if (Math.random() < 0.2) this._later(() => { this.classList.add("blink"); this._later(() => this.classList.remove("blink"), 130); }, 300);
   }
 
   _glance() {
@@ -166,7 +173,7 @@ class JarvisEyesCard extends Base {
     const pick = (opts) => opts[Math.floor(Math.random() * opts.length)];
     this.style.setProperty("--lx", `${pick([-70, -40, 40, 70])}px`);
     this.style.setProperty("--ly", `${pick([-25, 0, 0, 20])}px`);
-    setTimeout(() => { this.style.setProperty("--lx", "0px"); this.style.setProperty("--ly", "0px"); }, rand(1500, 3500));
+    this._later(() => { this.style.setProperty("--lx", "0px"); this.style.setProperty("--ly", "0px"); }, rand(1500, 3500));
   }
 }
 
