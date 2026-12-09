@@ -5,7 +5,27 @@ const DEFAULTS = {
   satellite: "assist_satellite.living_room_roberto_ai_assist_satellite",
   weather: "weather.home",
   night: "switch.living_room_roberto_ai_night_mode",
+  pi_temp: "sensor.system_monitor_processor_temperature",
+  pi_cpu: "sensor.system_monitor_processor_use",
+  pi_mem: "sensor.system_monitor_memory_usage",
 };
+
+const num = (st) => (st && st.state !== "" && !isNaN(Number(st.state)) ? Number(st.state) : undefined);
+
+export function piSummary(hass, cfg) {
+  const c = { ...DEFAULTS, ...(cfg || {}) };
+  const s = (hass && hass.states) || {};
+  const t = num(s[c.pi_temp]), cpu = num(s[c.pi_cpu]), mem = num(s[c.pi_mem]);
+  const parts = [];
+  if (t !== undefined) parts.push(`${Math.round(t)}°`);
+  if (cpu !== undefined) parts.push(`CPU ${Math.round(cpu)}%`);
+  if (mem !== undefined) parts.push(`RAM ${Math.round(mem)}%`);
+  if (!parts.length) return { text: "", hot: false };
+  const unit = ((s[c.pi_temp] || {}).attributes || {}).unit_of_measurement;
+  const hotTemp = unit === "°F" ? 158 : 70; // Pi 5 starts throttling near 80°C; warn at 70°C
+  const hot = (t !== undefined && t > hotTemp) || cpu > 90 || mem > 90;
+  return { text: `Pi ${parts.join(" · ")}`, hot };
+}
 
 const MOODS = { idle: "idle", listening: "listening", processing: "thinking", responding: "talking" };
 
@@ -66,7 +86,10 @@ svg { flex:1; width:100%; min-height:0; }
 .time { font-size:54px; color:#d6e2ee; font-variant-numeric: tabular-nums; }
 .kuma { font-size:30px; padding:6px 20px; border-radius:999px; background:#0e1a14; color:#5fe39a; }
 .kuma.bad { background:#2a0d0d; color:#ff6b6b; }
-.kuma:empty { display:none; }
+.kuma:empty, .pi:empty { display:none; }
+.side { display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+.pi { font-size:24px; color:#6f8295; }
+.pi.hot { color:#ffb547; }
 `;
 
 const HTML = `<style>${STYLE}</style><div class="wrap">
@@ -74,7 +97,7 @@ const HTML = `<style>${STYLE}</style><div class="wrap">
   <rect class="eye" x="240" y="150" width="170" height="260" rx="85"/>
   <rect class="eye" x="590" y="150" width="170" height="260" rx="85"/>
 </svg>
-<div class="strip"><span class="time"></span><span class="weather"></span><span class="kuma"></span></div></div>`;
+<div class="strip"><span class="time"></span><span class="weather"></span><span class="side"><span class="kuma"></span><span class="pi"></span></span></div></div>`;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -100,6 +123,9 @@ class JarvisEyesCard extends Base {
     const text = k.total === 0 ? "" : k.down.length ? `● ${k.down.length} down: ${k.down.join(", ")}` : `● All ${k.total} up`;
     this._setText(".kuma", text);
     kuma.classList.toggle("bad", k.down.length > 0);
+    const p = piSummary(hass, c);
+    this._setText(".pi", p.text);
+    this.shadowRoot.querySelector(".pi").classList.toggle("hot", p.hot);
     this._tick();
   }
 

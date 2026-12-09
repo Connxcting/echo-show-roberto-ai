@@ -17,6 +17,9 @@ card.hass = {
     "weather.home": { state: "partlycloudy", attributes: { temperature: 61.4, temperature_unit: "°F" } },
     "sensor.grocy_status": { state: q === "offline" ? "down" : "up", attributes: { friendly_name: "Grocy Status" } },
     "sensor.vaultwarden_status": { state: "up", attributes: { friendly_name: "Vaultwarden Status" } },
+    "sensor.system_monitor_processor_temperature": { state: q === "offline" ? "165" : "101.48", attributes: { unit_of_measurement: "°F" } },
+    "sensor.system_monitor_processor_use": { state: "12", attributes: {} },
+    "sensor.system_monitor_memory_usage": { state: "62.1", attributes: {} },
   },
 };
 </script></body></html>

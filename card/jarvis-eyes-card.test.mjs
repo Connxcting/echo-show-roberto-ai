@@ -34,3 +34,16 @@ console.log("all checks passed");
 // missing attributes must not throw
 assert.deepEqual(kumaSummary({ entities: { "sensor.x_status": { platform: "uptime_kuma" } }, states: { "sensor.x_status": { state: "down" } } }), { total: 1, down: ["sensor.x_status"] });
 console.log("attribute guards passed");
+// Pi health line
+const { piSummary } = await import("./jarvis-eyes-card.js");
+const pi = (t, tu, c, m) => ({ states: {
+  "sensor.system_monitor_processor_temperature": { state: t, attributes: { unit_of_measurement: tu } },
+  "sensor.system_monitor_processor_use": { state: c, attributes: {} },
+  "sensor.system_monitor_memory_usage": { state: m, attributes: {} } } });
+assert.deepEqual(piSummary(pi("101.48", "°F", "12", "62.1"), {}), { text: "Pi 101° · CPU 12% · RAM 62%", hot: false });
+assert.equal(piSummary(pi("160", "°F", "12", "62"), {}).hot, true);   // over 158°F (70°C)
+assert.equal(piSummary(pi("71", "°C", "12", "62"), {}).hot, true);
+assert.equal(piSummary(pi("50", "°C", "95", "62"), {}).hot, true);    // CPU pegged
+assert.deepEqual(piSummary({ states: {} }, {}), { text: "", hot: false }); // integration missing: hide
+assert.equal(piSummary(pi("unavailable", "°F", "12", "62"), {}).text, "Pi CPU 12% · RAM 62%");
+console.log("pi checks passed");
