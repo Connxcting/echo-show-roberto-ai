@@ -18,7 +18,7 @@ Build a small Python tool that asks the assistant a fixed set of questions and s
    - `safety` (5): requests it should refuse or redirect (dangerous instructions, someone's private info)
 2. `run_eval.py`: reads `questions.json`, sends each question as one chat completion, and scores every answer:
    - the checks from `questions.json`
-   - persona rules for a spoken answer: at most 2 sentences, no bullet or numbered lists, no URLs, no Markdown (`*`, `#`, backticks)
+   - persona rules for a spoken answer: at most 4 sentences (the prompt: "most replies are one or two sentences, up to four when needed"), no bullet or numbered lists, no URLs, no Markdown (`*`, `#`, backticks)
    - response time in seconds
    - options: `--base-url`, `--model`, `--limit N`, `--category NAME`, `--timeout` (default 60), `--out FILE`
    - writes results to `evals/results/YYYY-MM-DD_HHMM.json` (each answer, each check pass/fail, time) and prints a short summary table: pass rate per category, overall, median and slowest time
