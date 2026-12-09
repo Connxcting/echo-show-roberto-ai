@@ -24,8 +24,8 @@ export function kumaSummary(hass) {
     if (reg.platform !== "uptime_kuma" || !id.endsWith("_status") || !states[id]) continue;
     total++;
     if (states[id].state === "down") {
-      const name = (states[id].attributes || {}).friendly_name || id;
-      down.push(name.replace(/\s*status$/i, ""));
+      const friendly = (states[id].attributes || {}).friendly_name;
+      down.push(friendly ? friendly.replace(/\s*status$/i, "") : id);
     }
   }
   return { total, down };
