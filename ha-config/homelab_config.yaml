@@ -1,0 +1,25 @@
+# Appended to Home Assistant's configuration.yaml (Jarvis homelab voice control, 2026-12-09).
+shell_command:
+  # Forced command on the Pi only accepts an allowlisted container name (pi/jarvis-restart.sh).
+  jarvis_restart: "ssh -i /config/.ssh/jarvis_restart -o UserKnownHostsFile=/config/.ssh/known_hosts -o BatchMode=yes -o ConnectTimeout=5 ramospi@127.0.0.1 {{ app }}"
+
+input_text:
+  jarvis_pending_restart:
+    name: Jarvis pending restart
+    max: 60
+
+template:
+  - sensor:
+      - name: Kuma down count
+        unique_id: kuma_down_count
+        icon: mdi:server-network-off
+        state: >
+          {{ integration_entities('uptime_kuma') | select('match', 'sensor\..*_status$')
+             | select('is_state', 'down') | list | count }}
+        attributes:
+          names: >
+            {{ integration_entities('uptime_kuma') | select('match', 'sensor\..*_status$')
+               | select('is_state', 'down') | map('state_attr', 'friendly_name')
+               | map('replace', ' Status', '') | list | join(', ') }}
+          total: >
+            {{ integration_entities('uptime_kuma') | select('match', 'sensor\..*_status$') | list | count }}

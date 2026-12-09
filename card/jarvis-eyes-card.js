@@ -29,10 +29,11 @@ export function piSummary(hass, cfg) {
 
 const MOODS = { idle: "idle", listening: "listening", processing: "thinking", responding: "talking" };
 
-export function moodFor(satState, night) {
+export function moodFor(satState, night, alert = false) {
   if (satState === undefined || satState === "unavailable" || satState === "unknown") return "offline";
   const mood = MOODS[satState] || "idle"; // unknown future states look idle
-  return mood === "idle" && night ? "sleepy" : mood;
+  if (mood !== "idle") return mood;
+  return alert ? "worried" : night ? "sleepy" : "idle";
 }
 
 export function kumaSummary(hass) {
@@ -79,6 +80,7 @@ svg { flex:1; width:100%; min-height:0; }
 :host([mood=talking]) .eye { animation: talk .38s ease-in-out infinite alternate; }
 :host([mood=sleepy]) { --open:.16; --glow:6px; }
 :host([mood=sleepy]) .wrap { opacity:.3; }
+:host([mood=worried]) { --eye:#ff4d5e; --open:.7; --glow:26px; }
 :host([mood=offline]) { --eye:#3a4450; --open:.07; --glow:0px; }
 @keyframes dart { 0%,100% { transform: translate(-55px,-10px) scale(1,.5); } 50% { transform: translate(55px,-10px) scale(1,.5); } }
 @keyframes talk { from { transform: scale(1,1); } to { transform: scale(1.05,.78); } }
@@ -112,13 +114,13 @@ class JarvisEyesCard extends Base {
     const c = this._cfg || DEFAULTS;
     const night = hass.states[c.night] && hass.states[c.night].state === "on";
     const sat = hass.states[c.satellite];
-    const mood = moodFor(sat && sat.state, night);
+    const k = kumaSummary(hass);
+    const mood = moodFor(sat && sat.state, night, k.down.length > 0);
     if (this.getAttribute("mood") !== mood) {
       this.setAttribute("mood", mood);
       this.style.setProperty("--lx", "0px"); this.style.setProperty("--ly", "0px");
     }
     this._setText(".weather", weatherText(hass.states[c.weather]));
-    const k = kumaSummary(hass);
     const kuma = this.shadowRoot.querySelector(".kuma");
     const text = k.total === 0 ? "" : k.down.length ? `● ${k.down.length} down: ${k.down.join(", ")}` : `● All ${k.total} up`;
     this._setText(".kuma", text);
@@ -162,7 +164,7 @@ class JarvisEyesCard extends Base {
 
   _blink() {
     const m = this.getAttribute("mood");
-    if (m !== "idle" && m !== "listening") return;
+    if (!["idle", "listening", "worried"].includes(m)) return;
     this.classList.add("blink");
     this._later(() => this.classList.remove("blink"), 130);
     if (Math.random() < 0.2) this._later(() => { this.classList.add("blink"); this._later(() => this.classList.remove("blink"), 130); }, 300);

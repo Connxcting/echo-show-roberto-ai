@@ -47,3 +47,10 @@ assert.equal(piSummary(pi("50", "°C", "95", "62"), {}).hot, true);    // CPU pe
 assert.deepEqual(piSummary({ states: {} }, {}), { text: "", hot: false }); // integration missing: hide
 assert.equal(piSummary(pi("unavailable", "°F", "12", "62"), {}).text, "Pi CPU 12% · RAM 62%");
 console.log("pi checks passed");
+// worried eyes when something is down
+assert.equal(moodFor("idle", false, true), "worried");
+assert.equal(moodFor("idle", true, true), "worried");      // an outage beats sleepy
+assert.equal(moodFor("listening", false, true), "listening"); // talking to it still looks normal
+assert.equal(moodFor("unavailable", false, true), "offline");
+assert.equal(moodFor("idle", false, false), "idle");
+console.log("worried checks passed");

@@ -1,0 +1,128 @@
+# Appended to Home Assistant's automations.yaml (Jarvis homelab voice control, 2026-12-09).
+- id: jarvis_homelab_status
+  alias: Jarvis - homelab status by voice
+  description: Answers locally with Kuma and Pi health, never reaches the LLM.
+  mode: single
+  triggers:
+    - trigger: conversation
+      command:
+        - "is everything (up|running|ok|okay|good)"
+        - "[give me a] status report"
+        - "is anything down"
+        - "(how's|how is) the (server|servers|homelab|home lab|pi)"
+  actions:
+    - set_conversation_response: >-
+        {% set down = states('sensor.kuma_down_count') | int(0) %}
+        {% set total = state_attr('sensor.kuma_down_count', 'total') | int(0) %}
+        {% if total == 0 %}I can't see Uptime Kuma right now.
+        {% elif down == 0 %}All {{ total }} services are up.
+        {% else %}{{ down }} of {{ total }} down: {{ state_attr('sensor.kuma_down_count', 'names') }}.{% endif %}
+        {% set t = states('sensor.system_monitor_processor_temperature') %}
+        {% if is_number(t) %} The Pi is at {{ t | float | round(0) | int }} degrees.{% endif %}
+
+- id: jarvis_restart_request
+  alias: Jarvis - restart request (asks to confirm)
+  mode: single
+  triggers:
+    - trigger: conversation
+      command:
+        - "restart [the] {app} [container|app|service]"
+        - "reboot [the] {app} [container|app|service]"
+  variables:
+    apps:
+      grocy: grocy
+      grossy: grocy
+      homebox: homebox
+      home box: homebox
+      wallos: wallos
+      actual: actual
+      actual budget: actual
+      lube logger: lubelogger
+      lubelogger: lubelogger
+      papra: papra
+      paper: papra
+      forgejo: forgejo
+      forge joe: forgejo
+      homepage: homepage
+      dashboard: homepage
+      donetick: donetick
+      done tick: donetick
+      opencloud: opencloud
+      open cloud: opencloud
+      uptime kuma: uptime-kuma
+      kuma: uptime-kuma
+      whisper: whisper
+      piper: piper
+      dashcast: dashcast
+      eyes: dashcast
+      the eyes: dashcast
+      vaultwarden: vaultwarden
+      vault warden: vaultwarden
+    spoken: "{{ trigger.slots.app | lower | trim | regex_replace('[.!?]', '') }}"
+    target: "{{ apps.get(spoken, '') }}"
+  actions:
+    - if: "{{ target == '' }}"
+      then:
+        - set_conversation_response: "I'm not allowed to restart {{ spoken }}."
+      else:
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.jarvis_pending_restart
+          data:
+            value: "{{ target }}|{{ now().timestamp() | int }}"
+        - set_conversation_response: "Restart {{ spoken }}? Say confirm restart within 30 seconds."
+
+- id: jarvis_restart_confirm
+  alias: Jarvis - confirm restart
+  mode: single
+  triggers:
+    - trigger: conversation
+      command:
+        - "confirm [the] restart"
+        - "yes restart [it]"
+  variables:
+    pending: "{{ states('input_text.jarvis_pending_restart') }}"
+    target: "{{ pending.split('|')[0] if '|' in pending else '' }}"
+    age: "{{ (now().timestamp() - (pending.split('|')[1] | int(0))) | int if '|' in pending else 9999 }}"
+  actions:
+    - action: input_text.set_value
+      target:
+        entity_id: input_text.jarvis_pending_restart
+      data:
+        value: ""
+    - if: "{{ target == '' or age > 30 }}"
+      then:
+        - set_conversation_response: "There's nothing waiting to restart. Ask me again."
+      else:
+        - action: shell_command.jarvis_restart
+          data:
+            app: "{{ target }}"
+          response_variable: result
+          continue_on_error: true
+        - set_conversation_response: >-
+            {% if result is defined and result.returncode == 0 %}Done, {{ target }} is restarting.
+            {% else %}That didn't work. {{ target }} did not restart.{% endif %}
+
+- id: jarvis_outage_alert
+  alias: Jarvis - say when a service goes down or comes back
+  mode: queued
+  triggers:
+    - trigger: state
+      entity_id: sensor.kuma_down_count
+  conditions:
+    - "{{ is_number(trigger.from_state.state) and is_number(trigger.to_state.state) }}"
+    - "{{ trigger.from_state.state != trigger.to_state.state }}"
+    - condition: state
+      entity_id: switch.living_room_roberto_ai_night_mode
+      state: "off"
+  actions:
+    - action: assist_satellite.announce
+      target:
+        entity_id: assist_satellite.living_room_roberto_ai_assist_satellite
+      data:
+        preannounce: false
+        message: >-
+          {% set new = trigger.to_state.state | int %}
+          {% if new > trigger.from_state.state | int %}Heads up, {{ trigger.to_state.attributes.names }} just went down.
+          {% elif new == 0 %}Good news, everything is back up.
+          {% else %}Still down: {{ trigger.to_state.attributes.names }}.{% endif %}
