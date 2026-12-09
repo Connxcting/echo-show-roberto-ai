@@ -31,3 +31,6 @@ const hass = {
 assert.deepEqual(kumaSummary(hass), { total: 2, down: ["Grocy"] });
 
 console.log("all checks passed");
+// missing attributes must not throw
+assert.deepEqual(kumaSummary({ entities: { "sensor.x_status": { platform: "uptime_kuma" } }, states: { "sensor.x_status": { state: "down" } } }), { total: 1, down: ["sensor.x_status"] });
+console.log("attribute guards passed");

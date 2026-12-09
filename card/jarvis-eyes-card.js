@@ -24,7 +24,7 @@ export function kumaSummary(hass) {
     if (reg.platform !== "uptime_kuma" || !id.endsWith("_status") || !states[id]) continue;
     total++;
     if (states[id].state === "down") {
-      const name = states[id].attributes.friendly_name || id;
+      const name = (states[id].attributes || {}).friendly_name || id;
       down.push(name.replace(/\s*status$/i, ""));
     }
   }
@@ -37,9 +37,10 @@ const CONDITIONS = { partlycloudy: "Partly cloudy", "clear-night": "Clear", ligh
 
 function weatherText(st) {
   if (!st || st.state === "unavailable") return "";
-  const t = st.attributes.temperature;
+  const a = st.attributes || {};
+  const t = a.temperature;
   const cond = CONDITIONS[st.state] || st.state.charAt(0).toUpperCase() + st.state.slice(1);
-  return t === undefined ? cond : `${Math.round(t)}${st.attributes.temperature_unit || "°"}  ${cond}`;
+  return t === undefined ? cond : `${Math.round(t)}${a.temperature_unit || "°"}  ${cond}`;
 }
 
 const STYLE = `
