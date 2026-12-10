@@ -1,0 +1,44 @@
+# Appended to Home Assistant's automations.yaml (Jarvis "pull up X", 2026-12-09).
+# Fixed word list on purpose: a sentence trigger that matches always answers, so a {wildcard} would
+# swallow requests Hermes should handle. Anything not listed here falls through to Hermes,
+# which can call script.jarvis_show itself.
+- id: jarvis_pull_up_page
+  alias: Jarvis - pull up a page on the screen
+  mode: single
+  triggers:
+    - trigger: conversation
+      command:
+        - "(pull|bring|put) up [the] (uptime kuma|kuma|status page|monitors|homelab|home lab|homepage|home page|servers|map|energy|history|logbook|log book|your eyes|eyes) [page|dashboard|screen]"
+        - "show [me] [the] (uptime kuma|kuma|status page|monitors|homelab|home lab|homepage|home page|servers|map|energy|history|logbook|log book|your eyes|eyes) [page|dashboard|screen]"
+        - "open [the] (uptime kuma|kuma|status page|monitors|homelab|home lab|homepage|home page|servers|map|energy|history|logbook|log book) [page|dashboard|screen]"
+  variables:
+    # Longest names first so "uptime kuma" wins over "kuma" and "home page" over "map".
+    pages:
+      - ["uptime kuma", "Kuma"]
+      - ["status page", "Kuma"]
+      - ["home page", "Homelab"]
+      - ["homepage", "Homelab"]
+      - ["home lab", "Homelab"]
+      - ["homelab", "Homelab"]
+      - ["monitors", "Kuma"]
+      - ["servers", "Homelab"]
+      - ["kuma", "Kuma"]
+      - ["log book", "logbook"]
+      - ["logbook", "logbook"]
+      - ["history", "history"]
+      - ["energy", "energy"]
+      - ["eyes", "jarvis-eyes/eyes"]
+      - ["map", "map"]
+    said: "{{ trigger.sentence | lower }}"
+    target: >-
+      {% set ns = namespace(t='') %}
+      {% for name, page in pages %}{% if ns.t == '' and name in said %}{% set ns.t = page %}{% endif %}{% endfor %}
+      {{ ns.t }}
+  actions:
+    - action: script.turn_on
+      target:
+        entity_id: script.jarvis_show
+      data:
+        variables:
+          page: "{{ target }}"
+    - set_conversation_response: "{{ 'Back to me.' if target == 'jarvis-eyes/eyes' else 'Here you go.' }}"

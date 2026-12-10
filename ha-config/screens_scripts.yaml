@@ -1,0 +1,39 @@
+# Appended to Home Assistant's scripts.yaml (Jarvis "pull up X", 2026-12-09).
+# Jarvis (Hermes, via the homeassistant toolset) or a voice sentence calls this to put a page on the Echo.
+jarvis_show:
+  alias: Jarvis - show a page on the Echo
+  description: >-
+    Shows a page on the Echo Show screen, then goes back to Jarvis's eyes.
+    page is a dashcast web page name (Kuma, Homelab) or any Home Assistant dashboard path
+    (map, energy, history, logbook, lovelace/0, jarvis-eyes/eyes).
+  mode: restart
+  fields:
+    page:
+      description: "Web page name (Kuma, Homelab) or a dashboard path like map or lovelace/0"
+      required: true
+      example: Kuma
+      selector:
+        text:
+    seconds:
+      description: How long to keep it up before going back to the eyes
+      default: 60
+      selector:
+        number:
+          min: 10
+          max: 600
+  variables:
+    web_pages: ["kuma", "homelab"]
+    wanted: "{{ page | string | trim }}"
+    path: >-
+      {{ 'web:' ~ wanted if wanted | lower in web_pages else wanted | lower | replace(' ', '-') }}
+  sequence:
+    - action: esphome.roberto_ai_dashboard_path
+      data:
+        path: "{{ path }}"
+    - action: esphome.roberto_ai_dashboard_show
+    - delay:
+        # Field defaults only fill the UI form; callers that omit seconds leave it undefined.
+        seconds: "{{ seconds | default(60) | int(60) }}"
+    - action: esphome.roberto_ai_dashboard_path
+      data:
+        path: jarvis-eyes/eyes

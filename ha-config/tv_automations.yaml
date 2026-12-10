@@ -1,0 +1,162 @@
+# Appended to Home Assistant's automations.yaml (Jarvis TV apps, 2026-12-09).
+# Hermes missed "play Netflix" (it looked for a Netflix entity; apps are sources on the TV), so the
+# 10 apps in the Vizio app list are handled locally. Fixed lists on purpose: a matched sentence always
+# answers, so anything not listed still goes to Hermes.
+- id: jarvis_tv_open_app
+  alias: Jarvis - open an app on the TV
+  mode: single
+  triggers:
+    - trigger: conversation
+      command:
+        - "(open|play|put on|start|launch|switch to|go to|go back to|back to) (netflix|hulu|youtube|prime video|amazon prime|prime|disney plus|disney|hbo max|hbo|max|peacock|paramount plus|paramount|tubi|plex) [on the (tv|television)]"
+  variables:
+    apps:
+      - ["prime video", "Prime Video"]
+      - ["amazon prime", "Prime Video"]
+      - ["disney", "Disney+"]
+      - ["paramount", "Paramount+"]
+      - ["netflix", "Netflix"]
+      - ["youtube", "YouTube"]
+      - ["peacock", "Peacock"]
+      - ["hulu", "Hulu"]
+      - ["tubi", "Tubi"]
+      - ["plex", "Plex"]
+      - ["prime", "Prime Video"]
+      - ["hbo", "HBO Max"]
+      - ["max", "HBO Max"]
+    said: "{{ trigger.sentence | lower }}"
+    app: >-
+      {% set ns = namespace(a='') %}
+      {% for name, real in apps %}{% if ns.a == '' and name in said %}{% set ns.a = real %}{% endif %}{% endfor %}
+      {{ ns.a }}
+  actions:
+    - action: script.turn_on
+      target:
+        entity_id: script.jarvis_tv_open
+      data:
+        variables:
+          app: "{{ app }}"
+    - set_conversation_response: "Putting {{ app }} on."
+
+- id: jarvis_tv_go_back
+  alias: Jarvis - never mind, go back to the last app
+  mode: single
+  triggers:
+    - trigger: conversation
+      command:
+        - "never mind"
+        - "nevermind"
+        - "(switch|go|change|put) [it] back"
+        - "go back to what (was|we were) (on|playing|watching)"
+        - "(back to|go back to) the last app"
+  variables:
+    prev: "{{ states('input_text.jarvis_tv_previous_app') }}"
+  actions:
+    - if:
+        - condition: template
+          value_template: "{{ prev in ['', 'unknown', 'unavailable'] }}"
+      then:
+        - set_conversation_response: "I don't have anything to go back to."
+      else:
+        - action: script.turn_on
+          target:
+            entity_id: script.jarvis_tv_open
+          data:
+            variables:
+              app: "{{ prev }}"
+              remember: true
+        - set_conversation_response: "Going back to {{ prev }}."
+
+- id: jarvis_tv_remote_keys
+  alias: Jarvis - TV remote buttons by voice
+  mode: queued
+  triggers:
+    - trigger: conversation
+      command:
+        - "(press|hit|click|push) (up|down|left|right|ok|okay|select|enter|back|play|pause) [once|twice|two times|three times|four times|five times]"
+        - "(pause|resume|unpause) [the] [tv|television|show|movie]"
+        - "play the (show|movie)"
+  variables:
+    said: "{{ trigger.sentence | lower }}"
+    key: >-
+      {% if 'pause' in said and 'unpause' not in said %}pause
+      {% elif 'resume' in said or 'unpause' in said or said.startswith('play the') or ' play' in said %}play
+      {% else %}{% for k in ['up', 'down', 'left', 'right', 'back'] if (' ' ~ k) in said %}{{ k if loop.first }}{% else %}ok{% endfor %}
+      {% endif %}
+    times: >-
+      {{ 5 if 'five' in said else 4 if 'four' in said else 3 if 'three' in said
+         else 2 if ('twice' in said or 'two' in said) else 1 }}
+  actions:
+    - action: remote.send_command
+      target:
+        entity_id: remote.family_room_tv
+      data:
+        command: "{{ key | trim }}"
+        num_repeats: "{{ times | int }}"
+        delay_secs: 0.4
+    - set_conversation_response: "Done."
+
+- id: jarvis_tv_resume_show
+  alias: Jarvis - resume my show
+  mode: single
+  triggers:
+    - trigger: conversation
+      command:
+        - "(resume|continue|keep watching|finish) [my|the|our] (show|movie|episode) [on (netflix|hulu|disney plus|disney|hbo max|hbo|max|peacock|paramount plus|paramount|prime video|prime)]"
+        - "pick up where (I|we) left off [on (netflix|hulu|disney plus|disney|hbo max|hbo|max|peacock|paramount plus|paramount|prime video|prime)]"
+  variables:
+    apps:
+      - ["prime", "Prime Video"]
+      - ["disney", "Disney+"]
+      - ["paramount", "Paramount+"]
+      - ["netflix", "Netflix"]
+      - ["peacock", "Peacock"]
+      - ["hulu", "Hulu"]
+      - ["hbo", "HBO Max"]
+      - [" max", "HBO Max"]
+    said: "{{ trigger.sentence | lower }}"
+    app: >-
+      {% set ns = namespace(a='') %}
+      {% for name, real in apps %}{% if ns.a == '' and name in said %}{% set ns.a = real %}{% endif %}{% endfor %}
+      {{ ns.a }}
+  actions:
+    - action: script.turn_on
+      target:
+        entity_id: script.jarvis_tv_resume
+      data:
+        variables:
+          app: "{{ app }}"
+    - set_conversation_response: "{{ 'Resuming on ' ~ app ~ '.' if app else 'Picking up where you left off.' }}"
+
+- id: jarvis_tv_find_show
+  alias: Jarvis - play a show by name
+  mode: single
+  triggers:
+    - trigger: conversation
+      command:
+        - "(play|put on|find|search for|search) {show} on (netflix|hulu|disney plus|disney|hbo max|hbo|max|prime video|prime|youtube)"
+  variables:
+    apps:
+      - ["prime", "Prime Video"]
+      - ["disney", "Disney+"]
+      - ["netflix", "Netflix"]
+      - ["youtube", "YouTube"]
+      - ["hulu", "Hulu"]
+      - ["hbo", "HBO Max"]
+      - ["max", "HBO Max"]
+    # Only the app part after the last " on " picks the app, so a show called "Max" still works.
+    tail: "{{ (trigger.sentence | lower).split(' on ')[-1] }}"
+    app: >-
+      {% set ns = namespace(a='') %}
+      {% for name, real in apps %}{% if ns.a == '' and name in tail %}{% set ns.a = real %}{% endif %}{% endfor %}
+      {{ ns.a }}
+    show: "{{ trigger.slots.show }}"
+  actions:
+    - action: script.turn_on
+      target:
+        entity_id: script.jarvis_tv_find
+      data:
+        variables:
+          show: "{{ show }}"
+          app: "{{ app }}"
+    - set_conversation_response: "Looking up {{ show }} on {{ app }}. Give me about 30 seconds."

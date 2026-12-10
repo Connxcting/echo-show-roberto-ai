@@ -1,0 +1,219 @@
+# Appended to Home Assistant's scripts.yaml (Jarvis TV, 2026-12-09).
+# One place that opens an app: remembers what was on (for "never mind"), turns the TV on if needed,
+# and gets past the "Who's watching" screen by pressing OK on the highlighted profile, which these
+# apps highlight as the profile last used on this TV.
+jarvis_tv_open:
+  alias: Jarvis - open an app on the TV
+  description: >-
+    Opens an app on the Family Room TV and remembers the previous one so "never mind" can go back.
+    app is one of Netflix, Hulu, YouTube, Prime Video, Disney+, HBO Max, Peacock, Paramount+, Tubi, Plex.
+  mode: restart
+  fields:
+    app:
+      description: App name exactly as in the TV's source list
+      required: true
+      example: Netflix
+      selector:
+        text:
+    remember:
+      description: Save the current app first (false when going back)
+      default: true
+      selector:
+        boolean:
+  variables:
+    tv: media_player.family_room_tv
+    # shortcut: apps assumed to open on a profile picker; if OK misfires on one, take it off this list.
+    profile_apps: ["Netflix", "Hulu", "Disney+", "HBO Max", "Peacock", "Paramount+"]
+    # Fixed profile per app, counted from the left (1 = first). Apps not listed just press OK on the
+    # highlighted (last used) profile.
+    profile_position: {}
+    pos: "{{ profile_position.get(app, 0) | int(0) }}"
+    # Seconds from switching until the profile screen is up. An OK pressed earlier is lost (Hulu took
+    # longer than 12 s on 2026-12-09, error log #10), so err long.
+    profile_wait:
+      Hulu: 22
+    wait_s: "{{ profile_wait.get(app, 16) }}"
+    current: "{{ state_attr('media_player.family_room_tv', 'source') or '' }}"
+    # Field defaults only fill the UI form; callers that omit remember leave it undefined.
+    keep: "{{ remember | default(true) }}"
+  sequence:
+    - if:
+        - condition: template
+          value_template: "{{ app not in (state_attr(tv, 'source_list') or []) }}"
+      then:
+        - stop: "Unknown app. Use one of the TV's source_list names, e.g. Hulu or Netflix."
+          error: true
+    - if:
+        - condition: template
+          value_template: "{{ keep and is_state(tv, 'on') and current not in ['', app] }}"
+      then:
+        - action: input_text.set_value
+          target:
+            entity_id: input_text.jarvis_tv_previous_app
+          data:
+            value: "{{ current }}"
+    - if:
+        - condition: state
+          entity_id: media_player.family_room_tv
+          state: "off"
+      then:
+        - action: media_player.turn_on
+          target:
+            entity_id: media_player.family_room_tv
+        - delay: "00:00:08"
+    - action: media_player.select_source
+      target:
+        entity_id: media_player.family_room_tv
+      data:
+        source: "{{ app }}"
+    - if:
+        - condition: template
+          value_template: "{{ app in profile_apps }}"
+      then:
+        - delay:
+            seconds: "{{ wait_s }}"
+        - if:
+            - condition: template
+              value_template: "{{ pos > 0 }}"
+          then:
+            # Start from the leftmost profile wherever the highlight is, then step right to the chosen one.
+            - action: remote.send_command
+              target:
+                entity_id: remote.family_room_tv
+              data:
+                command: left
+                num_repeats: 6
+                delay_secs: 0.3
+            - if:
+                - condition: template
+                  value_template: "{{ pos > 1 }}"
+              then:
+                - action: remote.send_command
+                  target:
+                    entity_id: remote.family_room_tv
+                  data:
+                    command: right
+                    num_repeats: "{{ pos - 1 }}"
+                    delay_secs: 0.3
+        - action: remote.send_command
+          target:
+            entity_id: remote.family_room_tv
+          data:
+            command: ok
+
+# "Resume my show" and "play <show> on <app>": the TV can't jump to a title, so these press the
+# buttons a person would. shortcut: key lists are first guesses for each app's TV layout and need
+# tuning on the real screens (see docs/error-log.md #9); change only the lists, not the steps.
+jarvis_tv_resume:
+  alias: Jarvis - resume my show
+  description: >-
+    Opens app (if given) and goes to the first show in Continue/Keep Watching.
+    Leave app empty to use the app already on the TV.
+  mode: restart
+  fields:
+    app:
+      description: App to open first, or empty for the one already on
+      example: Hulu
+      selector:
+        text:
+  variables:
+    resume_keys:
+      Hulu: ["down", "ok"]
+      Netflix: ["down", "ok"]
+      Disney+: ["down", "ok"]
+      HBO Max: ["down", "ok"]
+      Peacock: ["down", "ok"]
+      Paramount+: ["down", "ok"]
+      Prime Video: ["down", "ok"]
+    target_app: "{{ app | default('', true) or state_attr('media_player.family_room_tv', 'source') or '' }}"
+  sequence:
+    - if:
+        - condition: template
+          value_template: "{{ target_app != (state_attr('media_player.family_room_tv', 'source') or '') }}"
+      then:
+        - action: script.jarvis_tv_open
+          data:
+            app: "{{ target_app }}"
+    # An app opened a moment ago may still be on its profile screen; a Down there picks another profile.
+    - wait_template: "{{ is_state('script.jarvis_tv_open', 'off') }}"
+      timeout: "00:00:40"
+    - delay: "00:00:06"
+    - repeat:
+        for_each: "{{ resume_keys.get(target_app, ['ok']) }}"
+        sequence:
+          - action: remote.send_command
+            target:
+              entity_id: remote.family_room_tv
+            data:
+              command: "{{ repeat.item }}"
+          - delay: "00:00:01"
+
+jarvis_tv_find:
+  alias: Jarvis - find a show in an app
+  description: Opens app, goes to its search box, types the show name and opens the first result.
+  mode: restart
+  fields:
+    show:
+      description: Show or movie name
+      required: true
+      example: Stranger Things
+      selector:
+        text:
+    app:
+      description: App to search in
+      required: true
+      example: Netflix
+      selector:
+        text:
+  variables:
+    # Presses from the app's home screen to its search box, then from typed text to the first result.
+    search_keys:
+      Netflix: ["left", "up", "up", "up", "up", "ok"]
+      Hulu: ["left", "up", "up", "up", "up", "ok"]
+      Disney+: ["left", "up", "up", "up", "up", "ok"]
+      HBO Max: ["left", "up", "up", "up", "up", "ok"]
+      Prime Video: ["left", "up", "up", "up", "up", "ok"]
+      YouTube: ["left", "up", "up", "up", "up", "ok"]
+    pick_keys:
+      Netflix: ["right", "right", "right", "right", "right", "right", "ok"]
+      Hulu: ["down", "ok"]
+      Disney+: ["down", "ok"]
+      HBO Max: ["down", "ok"]
+      Prime Video: ["down", "ok"]
+      YouTube: ["down", "ok"]
+  sequence:
+    - if:
+        - condition: template
+          value_template: "{{ app not in search_keys }}"
+      then:
+        - stop: "No search steps for this app yet"
+          error: true
+    - action: script.jarvis_tv_open
+      data:
+        app: "{{ app }}"
+    - delay: "00:00:06"
+    - repeat:
+        for_each: "{{ search_keys[app] }}"
+        sequence:
+          - action: remote.send_command
+            target:
+              entity_id: remote.family_room_tv
+            data:
+              command: "{{ repeat.item }}"
+          - delay: "00:00:01"
+    - delay: "00:00:02"
+    - action: vizio.send_text
+      target:
+        entity_id: media_player.family_room_tv
+      data:
+        text: "{{ show }}"
+    - delay: "00:00:03"
+    - repeat:
+        for_each: "{{ pick_keys[app] }}"
+        sequence:
+          - action: remote.send_command
+            target:
+              entity_id: remote.family_room_tv
+            data:
+              command: "{{ repeat.item }}"
+          - delay: "00:00:01"
