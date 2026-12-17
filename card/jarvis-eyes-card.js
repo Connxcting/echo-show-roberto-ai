@@ -8,7 +8,45 @@ const DEFAULTS = {
   pi_temp: "sensor.system_monitor_processor_temperature",
   pi_cpu: "sensor.system_monitor_processor_use",
   pi_mem: "sensor.system_monitor_memory_usage",
+  tv: "media_player.family_room_tv",
+  movie: "sensor.jarvis_newest_movie",
+  jellyfin: "", // base URL for posters; set in the dashboard config, never in this repo
 };
+
+// Idle home screen (docs/superpowers/specs/2026-12-16-idle-home-screen-design.md)
+export const RESUME_MS = 30000; // cards come back this long after Jarvis goes idle
+export const CARD_MS = 10000;
+const GONE = ["unavailable", "unknown"];
+const TV_OFF = ["off", "standby", ...GONE];
+
+export function newestMovie(hass, cfg) {
+  const c = { ...DEFAULTS, ...(cfg || {}) };
+  const st = ((hass && hass.states) || {})[c.movie];
+  const items = st && st.attributes && st.attributes.Items;
+  if (!c.jellyfin || !Array.isArray(items)) return null;
+  const m = items.find((i) => i && i.Id && i.OfficialRating); // unrated = unknown content: skip
+  return m ? { id: m.Id, name: m.Name, rating: m.OfficialRating, year: m.ProductionYear } : null;
+}
+
+export function activeCards(hass, cfg) {
+  const c = { ...DEFAULTS, ...(cfg || {}) };
+  const s = (hass && hass.states) || {};
+  const on = (st, off) => st && !off.includes(st.state);
+  const cards = ["clock"];
+  if (on(s[c.weather], GONE)) cards.push("weather");
+  if (kumaSummary(hass).down.length) cards.push("homelab"); // all up = green dot on the clock
+  if (on(s[c.tv], TV_OFF)) cards.push("tv");
+  if (newestMovie(hass, c)) cards.push("movie");
+  return cards;
+}
+
+export const nextIndex = (i, n) => (n > 0 && i + 1 < n ? i + 1 : 0);
+
+export function showCards(satState, night, idleSinceMs, nowMs) {
+  if (satState !== "idle") return "eyes"; // busy, offline or unknown
+  if (night) return "night";
+  return nowMs - idleSinceMs >= RESUME_MS ? "cards" : "eyes";
+}
 
 const num = (st) => (st && st.state !== "" && !isNaN(Number(st.state)) ? Number(st.state) : undefined);
 

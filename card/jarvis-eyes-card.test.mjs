@@ -54,3 +54,63 @@ assert.equal(moodFor("listening", false, true), "listening"); // talking to it s
 assert.equal(moodFor("unavailable", false, true), "offline");
 assert.equal(moodFor("idle", false, false), "idle");
 console.log("worried checks passed");
+
+// Idle home screen (design 2026-12-16-idle-home-screen)
+const { activeCards, nextIndex, showCards, newestMovie, RESUME_MS, CARD_MS } = await import("./jarvis-eyes-card.js");
+assert.equal(RESUME_MS, 30000);
+assert.equal(CARD_MS, 10000);
+
+const home = (over = {}) => ({
+  entities: { "sensor.grocy_status": { platform: "uptime_kuma" } },
+  states: {
+    "weather.home": { state: "sunny", attributes: {} },
+    "sensor.grocy_status": { state: "up", attributes: { friendly_name: "Grocy Status" } },
+    "media_player.family_room_tv": { state: "on", attributes: { source: "Hulu" } },
+    "sensor.jarvis_newest_movie": { state: "Sintel", attributes: { Items: [
+      { Name: "Home video", Id: "h1" },
+      { Name: "Sintel", Id: "abc", OfficialRating: "PG", ProductionYear: 2010 },
+    ] } },
+    ...over,
+  },
+});
+const cfg = { jellyfin: "http://jellyfin.example:8096" };
+
+// all up: no homelab card (green dot on the clock instead)
+assert.deepEqual(activeCards(home(), cfg), ["clock", "weather", "tv", "movie"]);
+// something down: homelab card appears
+assert.deepEqual(activeCards(home({ "sensor.grocy_status": { state: "down", attributes: {} } }), cfg),
+  ["clock", "weather", "homelab", "tv", "movie"]);
+// Kuma integration missing: no homelab card, no error
+assert.deepEqual(activeCards({ ...home(), entities: {} }, cfg), ["clock", "weather", "tv", "movie"]);
+// weather missing or unavailable: skipped
+assert.deepEqual(activeCards(home({ "weather.home": undefined }), cfg), ["clock", "tv", "movie"]);
+assert.deepEqual(activeCards(home({ "weather.home": { state: "unavailable", attributes: {} } }), cfg), ["clock", "tv", "movie"]);
+// TV off / standby / unavailable / missing: skipped
+for (const st of ["off", "standby", "unavailable", "unknown"])
+  assert.deepEqual(activeCards(home({ "media_player.family_room_tv": { state: st, attributes: {} } }), cfg), ["clock", "weather", "movie"]);
+assert.deepEqual(activeCards(home({ "media_player.family_room_tv": undefined }), cfg), ["clock", "weather", "movie"]);
+// movie: needs the jellyfin base URL in config and a rated item
+assert.deepEqual(activeCards(home(), {}), ["clock", "weather", "tv"]);
+assert.deepEqual(activeCards(home({ "sensor.jarvis_newest_movie": { state: "none", attributes: { Items: [{ Name: "U", Id: "u" }] } } }), cfg),
+  ["clock", "weather", "tv"]);
+assert.deepEqual(activeCards({}, cfg), ["clock"]); // nothing loaded yet
+
+assert.deepEqual(newestMovie(home(), cfg), { id: "abc", name: "Sintel", rating: "PG", year: 2010 });
+assert.equal(newestMovie(home(), {}), null);
+assert.equal(newestMovie(home({ "sensor.jarvis_newest_movie": undefined }), cfg), null);
+assert.equal(newestMovie(home({ "sensor.jarvis_newest_movie": { state: "Sintel", attributes: {} } }), cfg), null);
+assert.equal(newestMovie(home({ "sensor.jarvis_newest_movie": { state: "x", attributes: { Items: [{ Name: "B", Id: "b", OfficialRating: "" }] } } }), cfg), null);
+
+assert.equal(nextIndex(0, 4), 1);
+assert.equal(nextIndex(3, 4), 0);
+assert.equal(nextIndex(4, 3), 0); // list shrank under us
+assert.equal(nextIndex(0, 0), 0);
+
+assert.equal(showCards("idle", false, 0, 29999), "eyes");   // just finished talking
+assert.equal(showCards("idle", false, 0, 30000), "cards");
+assert.equal(showCards("listening", false, 0, 99999), "eyes");
+assert.equal(showCards("responding", true, 0, 99999), "eyes"); // waking at night shows the eyes
+assert.equal(showCards("idle", true, 0, 99999), "night");
+assert.equal(showCards("unavailable", false, 0, 99999), "eyes"); // Echo offline: offline eyes as before
+assert.equal(showCards(undefined, false, 0, 99999), "eyes");
+console.log("home screen checks passed");

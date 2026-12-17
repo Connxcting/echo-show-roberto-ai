@@ -60,7 +60,7 @@
 **Interfaces:**
 - Consumes: `kumaSummary(hass)` (existing), `moodFor` (existing), `DEFAULTS` gains `tv: "media_player.family_room_tv"`, `movie: "sensor.jarvis_newest_movie"`.
 - Produces:
-  - `activeCards(hass, cfg) -> string[]` from `["clock","weather","homelab","tv","movie"]` in that order; `clock` always; `weather` if state not unavailable/unknown/missing; `homelab` only if `kumaSummary(hass).down.length > 0`; `tv` only if state not in `off, standby, unavailable, unknown` and missing; `movie` only if state exists and ≠ `none`/`unavailable`/`unknown`.
+  - `activeCards(hass, cfg) -> string[]` from `["clock","weather","homelab","tv","movie"]` in that order; `clock` always; `weather` if state not unavailable/unknown/missing; `homelab` only if `kumaSummary(hass).down.length > 0`; `tv` only if state not in `off, standby, unavailable, unknown` and missing; `movie` only if `newestMovie(hass, cfg)` is not null.
   - `nextIndex(i, n) -> number` = `(i + 1) % n`, `0` when `n <= 0`.
   - `showCards(satState, night, idleSinceMs, nowMs) -> "cards" | "eyes" | "night"`: `night` → `"night"` (unless satellite busy); satellite not `idle` → `"eyes"`; unavailable/unknown/undefined → `"eyes"`; idle less than 30 000 ms → `"eyes"`; else `"cards"`.
   - `newestMovie(hass, cfg) -> {id, name, rating, year} | null`: first item in the movie sensor's `Items` attribute with a non-empty `OfficialRating`; `null` if none, sensor missing, or config `jellyfin` unset.
