@@ -5,11 +5,11 @@
 import "./jarvis-eyes-card.js";
 const q = new URLSearchParams(location.search).get("mood") || "idle";
 const sat = { idle: "idle", worried: "idle", night: "idle", listening: "listening", processing: "processing", responding: "responding", offline: "unavailable" }[q];
-// Home screen: idle shows the cards at once. ?card=weather|homelab|tv|movie jumps to a card,
+// Home screen: idle shows the cards at once. ?card=weather|homelab|tv|music|movie jumps to a card,
 // ?jellyfin=<base url> shows a real poster (keep that URL out of the repo), ?tv=off hides the TV card.
 const params = new URLSearchParams(location.search);
 const card = document.createElement("jarvis-eyes-card");
-card.setConfig({ jellyfin: params.get("jellyfin") || "" });
+card.setConfig({ jellyfin: params.get("jellyfin") || "", font: "./fonts/jarvis-condensed.ttf" });
 document.body.append(card);
 const day = (n, condition, temperature, templow) =>
   ({ datetime: new Date(Date.now() + n * 864e5).toISOString(), condition, temperature, templow });
@@ -22,16 +22,18 @@ card.hass = {
     "assist_satellite.living_room_roberto_ai_assist_satellite": { state: sat, attributes: {} },
     "switch.living_room_roberto_ai_night_mode": { state: q === "night" ? "on" : "off", attributes: {} },
     "weather.home": { state: "partlycloudy", attributes: { temperature: 61.4, temperature_unit: "°F" } },
-    "sensor.grocy_status": { state: q === "offline" || q === "worried" ? "down" : "up", attributes: { friendly_name: "Grocy Status" } },
+    "sensor.grocy_status": { state: q === "offline" || q === "worried" ? "down" : "up", attributes: { friendly_name: "Grocy Status" }, last_changed: new Date(Date.now() - 42 * 6e4).toISOString() },
     "sensor.vaultwarden_status": { state: "up", attributes: { friendly_name: "Vaultwarden Status" } },
     "sensor.system_monitor_processor_temperature": { state: q === "offline" ? "165" : "101.48", attributes: { unit_of_measurement: "°F" } },
     "sensor.system_monitor_processor_use": { state: "12", attributes: {} },
     "sensor.system_monitor_memory_usage": { state: "62.1", attributes: {} },
-    "media_player.family_room_tv": { state: params.get("tv") || "on", attributes: { source: "Hulu" } },
+    "media_player.family_room_tv": { state: params.get("tv") || "on", attributes: { source: params.get("app") || "Hulu", friendly_name: "Family Room TV" } },
+    "media_player.roberto_ai": { state: params.get("music") || "playing", attributes: { media_title: params.get("song") || "Hotel California",
+      media_artist: "Eagles", media_album_name: "Hotel California (Remastered)", media_content_id: "pandora://track/1", entity_picture: params.get("art") || "" } },
     "sensor.jarvis_newest_movie": { state: "Sintel", attributes: { Items: [
-      { Name: "Sintel", Id: params.get("movie") || "4d9bae7ba369f70422265cc2c7634e95", OfficialRating: "PG", ProductionYear: 2010 }] } },
+      { Name: "Sintel", Id: params.get("movie") || "4d9bae7ba369f70422265cc2c7634e95", OfficialRating: "PG", ProductionYear: 2010, RunTimeTicks: 8880000000 }] } },
   },
 };
 const want = params.get("card");
-if (want) for (let i = 0; i < 5 && card.shadowRoot.querySelector(".card.on")?.dataset.card !== want; i++) card._skip();
+if (want) for (let i = 0; i < 8 && card.shadowRoot.querySelector(".card.on")?.dataset.card !== want; i++) card._skip();
 </script></body></html>

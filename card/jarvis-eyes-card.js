@@ -1,6 +1,9 @@
 // Jarvis eyes: a Lovelace card that draws two animated eyes reacting to the voice satellite,
 // with a strip of time, weather and Uptime Kuma status underneath. No dependencies, no build step.
 
+import { HOME_CSS, HOME_HTML, iconFor, appColor } from "./jarvis-home.js?v=2";
+export { iconFor, appColor };
+
 const DEFAULTS = {
   satellite: "assist_satellite.living_room_roberto_ai_assist_satellite",
   weather: "weather.home",
@@ -9,8 +12,10 @@ const DEFAULTS = {
   pi_cpu: "sensor.system_monitor_processor_use",
   pi_mem: "sensor.system_monitor_memory_usage",
   tv: "media_player.family_room_tv",
+  music: "media_player.roberto_ai", // the Echo as a Music Assistant player
   movie: "sensor.jarvis_newest_movie",
   jellyfin: "", // base URL for posters; set in the dashboard config, never in this repo
+  font: "/local/jarvis-condensed.ttf?v=1", // Roboto Condensed (OFL), card/fonts/
 };
 
 // Idle home screen (docs/superpowers/specs/2026-12-16-idle-home-screen-design.md)
@@ -25,7 +30,23 @@ export function newestMovie(hass, cfg) {
   const items = st && st.attributes && st.attributes.Items;
   if (!c.jellyfin || !Array.isArray(items)) return null;
   const m = items.find((i) => i && i.Id && i.OfficialRating); // unrated = unknown content: skip
-  return m ? { id: m.Id, name: m.Name, rating: m.OfficialRating, year: m.ProductionYear } : null;
+  if (!m) return null;
+  const mins = m.RunTimeTicks > 0 ? Math.round(m.RunTimeTicks / 6e8) : 0; // Jellyfin ticks are 100 ns
+  const runtime = mins ? (mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`) : "";
+  return { id: m.Id, name: m.Name, rating: m.OfficialRating, year: m.ProductionYear, runtime };
+}
+
+const SOURCES = { pandora: "Pandora", tunein: "Radio", radiobrowser: "Radio", internet_archive: "Internet Archive",
+  jellyfin: "Jellyfin", library: "Library" };
+export function nowPlaying(hass, cfg) {
+  const c = { ...DEFAULTS, ...(cfg || {}) };
+  const st = ((hass && hass.states) || {})[c.music];
+  const a = (st && st.attributes) || {};
+  if (!st || st.state !== "playing" || !a.media_title) return null; // paused or stopped: no card
+  const pic = String(a.entity_picture || "");
+  return { title: a.media_title, artist: a.media_artist || "", album: a.media_album_name || "",
+    source: SOURCES[String(a.media_content_id || "").split("://")[0].toLowerCase()] || "Music",
+    art: /^(\/api\/|https?:\/\/)/.test(pic) ? pic : "" }; // HA proxy path or http(s) only
 }
 
 export function activeCards(hass, cfg) {
@@ -36,6 +57,7 @@ export function activeCards(hass, cfg) {
   if (on(s[c.weather], GONE)) cards.push("weather");
   if (kumaSummary(hass).down.length) cards.push("homelab"); // all up = green dot on the clock
   if (on(s[c.tv], TV_OFF)) cards.push("tv");
+  if (nowPlaying(hass, c)) cards.push("music");
   if (newestMovie(hass, c)) cards.push("movie");
   return cards;
 }
@@ -77,7 +99,7 @@ export function moodFor(satState, night, alert = false) {
 export function kumaSummary(hass) {
   const entities = (hass && hass.entities) || {};
   const states = (hass && hass.states) || {};
-  const down = [];
+  const down = [], since = [];
   let total = 0;
   for (const [id, reg] of Object.entries(entities)) {
     if (reg.platform !== "uptime_kuma" || !id.endsWith("_status") || !states[id]) continue;
@@ -85,9 +107,10 @@ export function kumaSummary(hass) {
     if (states[id].state === "down") {
       const friendly = (states[id].attributes || {}).friendly_name;
       down.push(friendly ? friendly.replace(/\s*status$/i, "") : id);
+      since.push(states[id].last_changed || "");
     }
   }
-  return { total, down };
+  return { total, down, since }; // since[i] = when down[i] went down (ISO), "" if unknown
 }
 
 const CONDITIONS = { partlycloudy: "Partly cloudy", "clear-night": "Clear", lightning: "Storms",
@@ -102,6 +125,19 @@ function weatherText(st) {
   const t = a.temperature;
   const cond = condText(st.state);
   return t === undefined ? cond : `${Math.round(t)}${a.temperature_unit || "°"}  ${cond}`;
+}
+
+// Biggest font (px) that keeps text inside its box: budget ~ box width / average glyph width ratio
+export const fitSize = (text, max, budget, min) =>
+  Math.max(min, Math.min(max, Math.round(budget / Math.max(1, String(text || "").length))));
+
+
+let fontAsked = false; // one FontFace per page; registered on document so the shadow root can use it
+function loadFont(url) {
+  if (fontAsked || !url || typeof FontFace === "undefined" || typeof document === "undefined") return;
+  fontAsked = true;
+  const f = new FontFace("Jarvis Condensed", `url("${url}")`, { weight: "100 900" });
+  f.load().then(() => document.fonts.add(f)).catch(() => {}); // no font: the fallback stack still reads fine
 }
 
 const STYLE = `
@@ -132,35 +168,7 @@ svg { flex:1; width:100%; min-height:0; }
 .side { display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
 .pi { font-size:24px; color:#6f8295; }
 .pi.hot { color:#ffb547; }
-/* Home screen cards: one layer over the eyes, built once, sections faded in and out */
-.cards { position:absolute; inset:0; background:#05070b; opacity:0; pointer-events:none; transition:opacity .3s;
-  color:#e8f0f7; touch-action:manipulation; }
-:host([view=cards]) .cards, :host([view=night]) .cards { opacity:1; pointer-events:auto; }
-:host([view=cards]) .wrap, :host([view=night]) .wrap { visibility:hidden; }
-:host([view=cards]) .eye, :host([view=night]) .eye { animation-play-state:paused; }
-.card { position:absolute; inset:0 0 70px; display:flex; flex-direction:column; align-items:center;
-  justify-content:center; gap:18px; opacity:0; transition:opacity .3s; text-align:center; padding:0 60px; }
-.card.on { opacity:1; }
-:host([view=night]) .card.on { opacity:.4; } /* dim but still 3.4:1, readable from bed */
-:host([view=night]) .dots, :host([view=night]) .okdot { display:none; }
-.label { font-size:34px; color:#8fa3b8; letter-spacing:.04em; }
-.huge { font-size:140px; font-weight:300; line-height:1; font-variant-numeric:tabular-nums; }
-.big { font-size:96px; font-weight:300; line-height:1.05; }
-.mid { font-size:44px; color:#c3d1de; }
-.okdot { width:22px; height:22px; border-radius:50%; background:#5fe39a; box-shadow:0 0 14px #5fe39a; }
-.okdot.hide { visibility:hidden; }
-.days { display:flex; gap:70px; margin-top:20px; }
-.day { display:flex; flex-direction:column; gap:6px; font-size:32px; color:#c3d1de; }
-.day b { font-size:40px; color:#e8f0f7; font-weight:500; }
-.card.bad .big { color:#ff6b6b; }
-.movie { flex-direction:row; gap:56px; }
-.movie img { height:560px; max-width:380px; object-fit:contain; border-radius:14px; }
-.movie .info { display:flex; flex-direction:column; gap:16px; align-items:flex-start; text-align:left; max-width:640px; }
-.movie .big { font-size:72px; }
-.dots { position:absolute; left:0; right:0; bottom:28px; display:flex; justify-content:center; gap:14px; }
-.dots i { width:12px; height:12px; border-radius:50%; background:#ffffff60; } /* 3.4:1 on the background */
-.dots i.on { background:#fff; }
-`;
+${HOME_CSS}`;
 
 const HTML = `<style>${STYLE}</style><div class="wrap">
 <svg viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-label="Jarvis eyes">
@@ -168,14 +176,7 @@ const HTML = `<style>${STYLE}</style><div class="wrap">
   <rect class="eye" x="590" y="150" width="170" height="260" rx="85"/>
 </svg>
 <div class="strip"><span class="time"></span><span class="weather"></span><span class="side"><span class="kuma"></span><span class="pi"></span></span></div></div>
-<div class="cards" aria-label="Home screen">
-  <section class="card" data-card="clock"><div class="huge c-time"></div><div class="mid c-date"></div><div class="okdot" title="Homelab all up"></div></section>
-  <section class="card" data-card="weather"><div class="big w-now"></div><div class="days"></div></section>
-  <section class="card bad" data-card="homelab"><div class="label">HOMELAB</div><div class="big h-count"></div><div class="mid h-names"></div></section>
-  <section class="card" data-card="tv"><div class="label">FAMILY ROOM TV</div><div class="big t-app"></div></section>
-  <section class="card movie" data-card="movie"><img alt="" decoding="async"><div class="info"><div class="label">NEWEST MOVIE</div><div class="big m-name"></div><div class="mid m-meta"></div></div></section>
-  <div class="dots"></div>
-</div>`;
+${HOME_HTML}`;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -190,6 +191,7 @@ class JarvisEyesCard extends Base {
       this.attachShadow({ mode: "open" }).innerHTML = HTML;
       this.shadowRoot.querySelector(".cards").addEventListener("pointerup", () => this._skip(), { passive: true });
       this._loadedAt = Date.now();
+      loadFont((this._cfg || DEFAULTS).font);
     }
     const c = this._cfg || DEFAULTS;
     const night = hass.states[c.night] && hass.states[c.night].state === "on";
@@ -215,24 +217,73 @@ class JarvisEyesCard extends Base {
     }
     this._night = night;
     this._fillCards(hass, c, k);
+    const shown = this.shadowRoot.querySelector(".card.on"); // e.g. music stopped: leave its card now, not at the next turn
+    if (this.getAttribute("view") === "cards" && shown && !activeCards(hass, c).includes(shown.dataset.card)) this._showCard();
     this._subscribeForecast();
     this._tick();
   }
 
   _fillCards(hass, c, k) {
     const s = hass.states;
-    this.shadowRoot.querySelector(".okdot").classList.toggle("hide", !(k.total > 0 && k.down.length === 0));
+    const $ = (sel) => this.shadowRoot.querySelector(sel);
+    $(".ok").classList.toggle("hide", !(k.total > 0 && k.down.length === 0));
     const w = s[c.weather];
-    this._setText(".w-now", weatherText(w));
-    this._setText(".h-count", k.down.length ? `${k.down.length} down` : "");
-    this._setText(".h-names", k.down.join(", "));
+    const wa = (w && w.attributes) || {};
+    this._setText(".w-deg", wa.temperature === undefined ? "" : `${Math.round(wa.temperature)}°`);
+    const high = this._forecast && this._forecast[0] && this._forecast[0].temperature;
+    const low = this._forecast && this._forecast[0] && this._forecast[0].templow;
+    this._setText(".w-cond", condText(w && w.state));
+    this._setText(".w-hilo", [high === undefined ? "" : `High ${Math.round(high)}°`, low === undefined ? "" : `low ${Math.round(low)}°`].filter(Boolean).join(", "));
+    this._setAttr(".w-icon use", "href", iconFor(w && w.state));
+    this._setText(".h-count", k.down.length ? `${k.down.length} service${k.down.length === 1 ? "" : "s"} down` : "");
+    const tz = hass.config && hass.config.time_zone;
+    const shown = k.down.length > 3 ? 2 : 3; // a 4th row would run off the card: show 2 + "N more"
+    const rows = k.down.slice(0, shown).map((name, i) => {
+      const t = k.since[i] ? new Date(k.since[i]) : null;
+      return [name, t && !isNaN(t) ? `since ${t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: tz })}` : ""];
+    });
+    if (k.down.length > shown) rows.push([`+${k.down.length - shown} more`, ""]);
+    const rowsKey = JSON.stringify(rows);
+    if (rowsKey !== this._rowsKey) {
+      this._rowsKey = rowsKey;
+      $(".h-list").replaceChildren(...rows.map(([name, when]) => {
+        const li = document.createElement("li"), small = document.createElement("small");
+        small.textContent = when;
+        li.append(name, small);
+        return li;
+      }));
+    }
     const tv = s[c.tv];
-    this._setText(".t-app", tv ? (tv.attributes || {}).source || condText(tv.state) : "");
+    const app = tv ? (tv.attributes || {}).source || condText(tv.state) : "";
+    const brand = appColor(app);
+    this._setText(".t-badge", app);
+    this._setStyle(".t-badge", "fontSize", `${fitSize(app, 96, 560, 40)}px`);
+    this._setStyle(".t-badge", "background", brand.bg);
+    this._setStyle(".t-badge", "color", brand.fg);
+    this._setText(".t-app", app);
+    this._setStyle(".t-app", "fontSize", `${fitSize(app, 132, 1150, 72)}px`);
+    this._setText(".t-name", (tv && (tv.attributes || {}).friendly_name) || "TV");
+    $(".tv").classList.toggle("playing", !!tv && tv.state === "playing");
+    this._setText(".t-state", tv && tv.state === "playing" ? "Playing" : tv && tv.state === "paused" ? "Paused" : "On");
+    const mu = nowPlaying(hass, c);
+    if (mu) {
+      this._setText(".u-src", `Now playing \u00b7 ${mu.source}`);
+      this._setText(".u-title", mu.title);
+      this._setStyle(".u-title", "fontSize", `${fitSize(mu.title, 84, 1000, 56)}px`);
+      this._setText(".u-artist", mu.artist);
+      this._setText(".u-album", mu.album);
+      const art = $(".art img");
+      if (art.getAttribute("src") !== mu.art) mu.art ? art.setAttribute("src", mu.art) : art.removeAttribute("src");
+      $(".art").classList.toggle("blank", !mu.art);
+    }
     const m = newestMovie(hass, c);
     if (m) {
       this._setText(".m-name", m.name || "");
-      this._setText(".m-meta", [m.year, m.rating].filter(Boolean).join("  ·  "));
-      const img = this.shadowRoot.querySelector(".movie img");
+      this._setStyle(".m-name", "fontSize", `${fitSize(m.name, 96, 1500, 60)}px`);
+      this._setText(".m-rating", m.rating || "");
+      this._setText(".m-year", m.year ? String(m.year) : "");
+      this._setText(".m-run", m.runtime);
+      const img = $(".poster img");
       const src = `${c.jellyfin.replace(/\/$/, "")}/Items/${encodeURIComponent(m.id)}/Images/Primary?maxWidth=400`;
       if (img.getAttribute("src") !== src) img.setAttribute("src", src); // one reused image, reloaded only on change
     }
@@ -246,13 +297,22 @@ class JarvisEyesCard extends Base {
     this._daysKey = key;
     const tz = this._hass && this._hass.config && this._hass.config.time_zone;
     const box = this.shadowRoot.querySelector(".days");
+    const NS = "http://www.w3.org/2000/svg";
     box.replaceChildren(...days.map((d) => {
       const el = document.createElement("div");
-      el.className = "day";
-      const name = document.createElement("b");
+      el.className = "day slab";
+      el.title = condText(d.condition);
+      const icon = document.createElementNS(NS, "svg"), use = document.createElementNS(NS, "use");
+      icon.setAttribute("viewBox", "0 0 100 100");
+      use.setAttribute("href", iconFor(d.condition));
+      icon.append(use);
+      const text = document.createElement("div"), name = document.createElement("b");
       name.textContent = new Date(d.datetime).toLocaleDateString([], { weekday: "short", timeZone: tz });
-      const hi = Math.round(d.temperature), lo = d.templow === undefined ? "" : ` / ${Math.round(d.templow)}°`;
-      el.append(name, `${condText(d.condition)}`, document.createElement("br"), `${hi}°${lo}`);
+      const temps = document.createElement("span"), hi = document.createElement("em");
+      hi.textContent = `${Math.round(d.temperature)}°`;
+      temps.append(hi, d.templow === undefined ? "" : ` ${Math.round(d.templow)}°`);
+      text.append(name, temps);
+      el.append(icon, text);
       return el;
     }));
   }
@@ -261,7 +321,11 @@ class JarvisEyesCard extends Base {
     const conn = this._hass && this._hass.connection;
     if (this._unsubForecast || !conn || !conn.subscribeMessage || !this.isConnected) return;
     const entity = (this._cfg || DEFAULTS).weather;
-    this._unsubForecast = conn.subscribeMessage((msg) => { this._forecast = msg.forecast || []; this._renderDays(); },
+    this._unsubForecast = conn.subscribeMessage((msg) => {
+      this._forecast = msg.forecast || [];
+      this._renderDays();
+      if (this._hass) this._fillCards(this._hass, this._cfg || DEFAULTS, kumaSummary(this._hass)); // "high" line
+    },
       { type: "weather/subscribe_forecast", forecast_type: "daily", entity_id: entity })
       .catch(() => { this._unsubForecast = undefined; }); // no forecast: the card just shows "now"
   }
@@ -288,11 +352,12 @@ class JarvisEyesCard extends Base {
 
   _showCard() {
     const night = this.getAttribute("view") === "night";
-    const list = night ? ["clock"] : activeCards(this._hass, this._cfg);
+    const list = night ? ["night"] : activeCards(this._hass, this._cfg);
     if (this._idx >= list.length) this._idx = 0;
     const name = list[this._idx];
     for (const sec of this.shadowRoot.querySelectorAll(".card")) sec.classList.toggle("on", sec.dataset.card === name);
     const dots = this.shadowRoot.querySelector(".dots");
+    dots.dataset.card = name;
     if (dots.children.length !== list.length) dots.replaceChildren(...list.map(() => document.createElement("i")));
     [...dots.children].forEach((d, i) => d.classList.toggle("on", i === this._idx));
   }
@@ -318,14 +383,30 @@ class JarvisEyesCard extends Base {
     if (el.textContent !== text) el.textContent = text; // skip no-op writes so dashcast sends nothing
   }
 
+  _setAttr(sel, name, value) {
+    const el = this.shadowRoot.querySelector(sel);
+    if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+  }
+
+  _setStyle(sel, prop, value) {
+    const el = this.shadowRoot.querySelector(sel);
+    if (el.style[prop] !== value) el.style[prop] = value;
+  }
+
   _tick() {
     if (!this._hass || !this.shadowRoot) return;
     const tz = this._hass.config && this._hass.config.time_zone; // dashcast's browser may run in UTC
     const now = new Date();
     const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: tz });
     this._setText(".time", time);
-    this._setText(".c-time", time.replace(/\s?[AP]M$/i, ""));
-    this._setText(".c-date", now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", timeZone: tz }));
+    const bare = time.replace(/\s?[AP]M$/i, "");
+    this._setText(".c-time", bare);
+    this._setText(".c-ampm", (time.match(/[AP]M$/i) || [""])[0].toUpperCase());
+    this._setText(".n-time", bare);
+    const day = now.toLocaleDateString([], { weekday: "long", timeZone: tz });
+    const date = now.toLocaleDateString([], { month: "long", day: "numeric", timeZone: tz });
+    this._setText(".c-date", `${day}, ${date}`);
+    this._setText(".n-date", `${day}, ${date}`);
     // Nightly fresh page at 3 AM (HA time) so a long-running kiosk can't slowly fill its memory
     const hm = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz });
     if (hm === "03:00" && Date.now() - (this._loadedAt || 0) > 3600000 && typeof location !== "undefined") location.reload();

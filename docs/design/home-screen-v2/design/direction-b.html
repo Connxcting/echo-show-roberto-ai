@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Jarvis home - Direction B: Signal Blocks</title>
+<meta name="viewport" content="width=1280">
+<style>
+/* Direction B "Signal Blocks": every card owns one saturated deep colour field, heavy condensed numerals, a concentric "eye ring" as the recurring shape. Flat, graphic, readable at 3 m. No external requests. */
+:root{--tx:#ffffff;--f:"Roboto Condensed","sans-serif-condensed","Bahnschrift","Arial Narrow",system-ui,sans-serif;--fb:system-ui,Roboto,"Segoe UI",sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:#000;font-family:var(--fb);color:var(--tx);-webkit-font-smoothing:antialiased}
+.sheet{display:grid;grid-template-columns:repeat(3,400px);gap:16px;padding:16px;justify-content:center}
+.frame{width:400px;height:250px;overflow:hidden;position:relative}
+.frame .card{transform:scale(.3125);transform-origin:0 0}
+body.single{overflow:hidden}
+body.single .sheet{display:block;padding:0}
+body.single .frame{width:1280px;height:800px}
+body.single .frame .card{transform:none}
+body.single .frame.hide{display:none}
+.card{position:absolute;left:0;top:0;width:1280px;height:800px;overflow:hidden}
+.num{font-family:var(--f);font-weight:700;line-height:.86;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+svg{display:block}
+.ic{fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+/* eye-ring motif: concentric circles that breathe (transform only) */
+.rings{position:absolute;width:900px;height:900px;border-radius:50%;right:-260px;top:-200px;border:70px solid rgba(255,255,255,.07)}
+.rings:after{content:"";position:absolute;inset:110px;border-radius:50%;border:50px solid rgba(255,255,255,.07)}
+@keyframes breathe{50%{transform:scale(1.06)}}
+.dots{position:absolute;right:56px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:16px}
+.dots i{width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.55)}
+.dots i.on{background:#fff;box-shadow:0 0 0 6px rgba(255,255,255,.28)}
+@keyframes blink{50%{opacity:.4}}
+/* 1 clock - deep teal */
+.clock{background:linear-gradient(160deg,#064a57,#042a36)}
+.clock .t{position:absolute;left:64px;top:90px;font-size:430px;color:#fff}
+.clock .t sup{font-size:96px;vertical-align:top;margin-left:12px;position:relative;top:40px;font-weight:600;color:#7df0ff}
+.clock .d{position:absolute;left:72px;top:510px;font-family:var(--f);font-size:92px;font-weight:600;line-height:1}
+.clock .d small{display:block;font-family:var(--fb);font-size:44px;font-weight:400;color:#c8eef4;margin-top:14px}
+.clock .ok{position:absolute;left:72px;bottom:64px;display:flex;align-items:center;gap:20px;font-size:38px;color:#b9f7d4}
+.clock .ok b{width:26px;height:26px;border-radius:50%;background:#5fe39a;animation:blink 3.4s ease-in-out infinite}
+/* 2 weather - dusk indigo to warm */
+.wx{background:linear-gradient(180deg,#1b2160,#3b2a73 62%,#7a3a58)}
+.wx .big{position:absolute;left:70px;top:56px;width:230px;height:230px}
+.wx .deg{position:absolute;left:340px;top:36px;font-size:330px}
+.wx .cond{position:absolute;left:76px;top:330px;font-family:var(--f);font-size:80px;font-weight:600}
+.wx .row{position:absolute;left:0;right:0;bottom:0;height:250px;display:flex;background:rgba(10,8,40,.42)}
+.wx .d{flex:1;padding:0 0 0 72px;display:flex;gap:26px;align-items:center;border-right:2px solid rgba(255,255,255,.18)}
+.wx .d:last-child{border:0}
+.wx .d svg{width:120px;height:120px}
+.wx .d b{display:block;font-family:var(--f);font-size:68px;font-weight:700}
+.wx .d span{font-size:44px;color:#f0e8ff}
+.wx .d em{font-style:normal;font-weight:700;color:#fff}
+/* 3 tv - green */
+.tv{background:linear-gradient(135deg,#0d6b3a,#073d24)}
+.tv .app{position:absolute;left:68px;top:150px;font-family:var(--f);font-weight:800;font-size:330px;letter-spacing:-.04em;line-height:.9}
+.tv .k{position:absolute;left:76px;top:520px;display:flex;align-items:center;gap:26px;font-family:var(--f);font-size:86px;font-weight:600}
+.tv .k svg{width:96px;height:96px}
+.tv .s{position:absolute;left:76px;top:645px;font-size:44px;color:#c9f5dc;display:flex;align-items:center;gap:20px}
+.tv .s i{width:20px;height:20px;border-radius:50%;background:#7dffb0;animation:blink 2s ease-in-out infinite}
+/* 4 movie - poster colour wash */
+.mv{background:linear-gradient(120deg,#5a1822,#2d0f2a)}
+.mv .poster{position:absolute;right:130px;top:60px;width:430px;height:645px;border-radius:14px;background:linear-gradient(160deg,#d9533f,#7a2442 60%,#35153a);box-shadow:24px 24px 0 rgba(0,0,0,.35);transform:rotate(2deg)}
+@keyframes tilt{50%{transform:rotate(-1.2deg)}}
+.mv .k{position:absolute;left:72px;top:110px;display:flex;align-items:center;gap:20px;font-size:42px;color:#ffd9d2}
+.mv .k svg{width:56px;height:56px}
+.mv h2{position:absolute;left:72px;top:190px;width:640px;font-family:var(--f);font-size:150px;font-weight:700;line-height:.95}
+.mv .meta{position:absolute;left:72px;bottom:90px;font-size:44px;color:#ffe3dd;display:flex;gap:26px;align-items:center}
+.mv .meta b{background:#fff;color:#4a1220;padding:4px 20px;border-radius:8px;font-family:var(--f);font-size:50px}
+/* 5 alert - signal red, hazard stripe */
+.al{background:#8e1220}
+.al:before{content:"";position:absolute;left:0;right:0;top:0;height:60px;background:repeating-linear-gradient(135deg,#ffd23f 0 40px,#3a0a10 40px 80px)}
+.al .ico{position:absolute;left:72px;top:140px;width:200px;height:200px;color:#fff;animation:blink 1.8s ease-in-out infinite}
+.al h2{position:absolute;left:310px;top:130px;font-family:var(--f);font-size:190px;font-weight:700;line-height:.9}
+.al ul{position:absolute;left:78px;top:420px;list-style:none;padding:0;font-family:var(--f);font-size:100px;font-weight:600;line-height:1.15}
+.al li small{font-family:var(--fb);font-size:40px;font-weight:400;margin-left:26px;color:#ffd5d9}
+/* 6 night */
+.night{background:#000}
+.night .t{position:absolute;left:0;right:0;top:170px;text-align:center;font-size:440px;color:#9a6a1c}
+.night .m{position:absolute;left:0;right:0;bottom:80px;text-align:center;font-size:44px;color:#9a6a1c}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="pcloudy" viewBox="0 0 100 100"><circle cx="38" cy="38" r="15" fill="#ffc062"/><path d="M26 78a15 15 0 0 1 2-29 20 20 0 0 1 38 5 12 12 0 0 1-2 24z" fill="#f2f6fb"/></symbol>
+<symbol id="rain" viewBox="0 0 100 100"><path d="M26 60a15 15 0 0 1 2-29 20 20 0 0 1 38 5 12 12 0 0 1-2 24z" fill="#c9d6e6"/><g stroke="#7fd3ff" stroke-width="6" stroke-linecap="round"><path d="M34 72l-5 14M52 72l-5 14M70 72l-5 14"/></g></symbol>
+<symbol id="sunny" viewBox="0 0 100 100"><circle cx="50" cy="50" r="19" fill="#ffd36a"/><g stroke="#ffd36a" stroke-width="6" stroke-linecap="round"><path d="M50 10v10M50 80v10M10 50h10M80 50h10M22 22l7 7M71 71l7 7M78 22l-7 7M29 71l-7 7"/></g></symbol>
+<symbol id="tv" viewBox="0 0 64 64"><g class="ic"><rect x="6" y="10" width="52" height="34" rx="6"/><path d="M22 54h20M32 44v10"/></g></symbol>
+<symbol id="film" viewBox="0 0 64 64"><g class="ic"><rect x="8" y="10" width="48" height="44" rx="6"/><path d="M8 22h48M8 42h48M20 10v44M44 10v44"/></g></symbol>
+<symbol id="alert" viewBox="0 0 64 64"><g class="ic" stroke-width="4"><path d="M32 8L58 54H6z"/><path d="M32 26v14M32 47v1"/></g></symbol>
+</defs></svg>
+<div class="sheet">
+
+<div class="frame" data-n="1"><div class="card clock"><div class="rings"></div>
+ <div class="num t">7:42<sup>PM</sup></div>
+ <div class="d">Wednesday<small>December 16</small></div>
+ <div class="ok"><b></b>All systems up</div>
+ <div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div></div></div>
+
+<div class="frame" data-n="2"><div class="card wx"><div class="rings"></div>
+ <svg class="big" viewBox="0 0 100 100"><use href="#pcloudy"/></svg>
+ <div class="num deg">61°</div>
+ <div class="cond">Partly cloudy, high 66°</div>
+ <div class="row">
+  <div class="d"><svg viewBox="0 0 100 100"><use href="#pcloudy"/></svg><div><b>Thu</b><span><em>66°</em> 47°</span></div></div>
+  <div class="d"><svg viewBox="0 0 100 100"><use href="#rain"/></svg><div><b>Fri</b><span><em>58°</em> 50°</span></div></div>
+  <div class="d"><svg viewBox="0 0 100 100"><use href="#sunny"/></svg><div><b>Sat</b><span><em>70°</em> 49°</span></div></div>
+ </div>
+ <div class="dots"><i></i><i class="on"></i><i></i><i></i><i></i></div></div></div>
+
+<div class="frame" data-n="3"><div class="card tv"><div class="rings"></div>
+ <div class="app">Hulu</div>
+ <div class="k"><svg viewBox="0 0 64 64"><use href="#tv"/></svg>Family Room TV</div>
+ <div class="s"><i></i>Playing now</div>
+ <div class="dots"><i></i><i></i><i class="on"></i><i></i><i></i></div></div></div>
+
+<div class="frame" data-n="4"><div class="card mv">
+ <div class="poster"></div>
+ <div class="k"><svg viewBox="0 0 64 64"><use href="#film"/></svg>New on Jellyfin</div>
+ <h2>The Last Lighthouse</h2>
+ <div class="meta"><b>PG-13</b>2025 &nbsp;1h 54m</div>
+ <div class="dots" style="right:40px"><i></i><i></i><i></i><i class="on"></i><i></i></div></div></div>
+
+<div class="frame" data-n="5"><div class="card al">
+ <svg class="ico" viewBox="0 0 64 64"><use href="#alert"/></svg>
+ <h2>2 down</h2>
+ <ul><li>Jellyfin<small>since 7:31 PM</small></li><li>Vaultwarden<small>since 7:38 PM</small></li></ul>
+ <div class="dots"><i></i><i></i><i></i><i></i><i class="on"></i></div></div></div>
+
+<div class="frame" data-n="6"><div class="card night">
+ <div class="num t">11:07</div><div class="m">Wednesday, December 16</div></div></div>
+
+</div>
+<script>
+var q=location.search.match(/card=([1-6])/);
+if(q){document.body.className="single";[].forEach.call(document.querySelectorAll(".frame"),function(f){if(f.dataset.n!==q[1])f.className="frame hide"});}
+</script>
+</body></html>

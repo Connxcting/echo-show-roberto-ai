@@ -12,8 +12,8 @@ assert.equal(moodFor("unavailable", false), "offline");
 assert.equal(moodFor(undefined, false), "offline");
 assert.equal(moodFor("some_future_state", false), "idle");
 
-assert.deepEqual(kumaSummary({ states: {}, entities: {} }), { total: 0, down: [] });
-assert.deepEqual(kumaSummary({}), { total: 0, down: [] });
+assert.deepEqual(kumaSummary({ states: {}, entities: {} }), { total: 0, down: [], since: [] });
+assert.deepEqual(kumaSummary({}), { total: 0, down: [], since: [] });
 const hass = {
   entities: {
     "sensor.vaultwarden_status": { platform: "uptime_kuma" },
@@ -28,11 +28,11 @@ const hass = {
     "sensor.other_status": { state: "down", attributes: {} },
   },
 };
-assert.deepEqual(kumaSummary(hass), { total: 2, down: ["Grocy"] });
+assert.deepEqual(kumaSummary(hass), { total: 2, down: ["Grocy"], since: [""] });
 
 console.log("all checks passed");
 // missing attributes must not throw
-assert.deepEqual(kumaSummary({ entities: { "sensor.x_status": { platform: "uptime_kuma" } }, states: { "sensor.x_status": { state: "down" } } }), { total: 1, down: ["sensor.x_status"] });
+assert.deepEqual(kumaSummary({ entities: { "sensor.x_status": { platform: "uptime_kuma" } }, states: { "sensor.x_status": { state: "down" } } }), { total: 1, down: ["sensor.x_status"], since: [""] });
 console.log("attribute guards passed");
 // Pi health line
 const { piSummary } = await import("./jarvis-eyes-card.js");
@@ -95,7 +95,7 @@ assert.deepEqual(activeCards(home({ "sensor.jarvis_newest_movie": { state: "none
   ["clock", "weather", "tv"]);
 assert.deepEqual(activeCards({}, cfg), ["clock"]); // nothing loaded yet
 
-assert.deepEqual(newestMovie(home(), cfg), { id: "abc", name: "Sintel", rating: "PG", year: 2010 });
+assert.deepEqual(newestMovie(home(), cfg), { id: "abc", name: "Sintel", rating: "PG", year: 2010, runtime: "" });
 assert.equal(newestMovie(home(), {}), null);
 assert.equal(newestMovie(home({ "sensor.jarvis_newest_movie": undefined }), cfg), null);
 assert.equal(newestMovie(home({ "sensor.jarvis_newest_movie": { state: "Sintel", attributes: {} } }), cfg), null);
@@ -114,3 +114,49 @@ assert.equal(showCards("idle", true, 0, 99999), "night");
 assert.equal(showCards("unavailable", false, 0, 99999), "eyes"); // Echo offline: offline eyes as before
 assert.equal(showCards(undefined, false, 0, 99999), "eyes");
 console.log("home screen checks passed");
+
+// Home screen v2 (Signal Blocks)
+const { iconFor, fitSize } = await import("./jarvis-eyes-card.js");
+const { ICONS, appColor } = await import("./jarvis-home.js?v=2");
+for (const c of ["sunny", "clear-night", "partlycloudy", "cloudy", "rainy", "pouring", "lightning", "lightning-rainy",
+  "hail", "snowy", "snowy-rainy", "fog", "windy", "windy-variant", "exceptional", undefined, "new-future-state"]) {
+  const id = iconFor(c).slice(1);
+  assert.ok(ICONS.includes(`id="${id}"`), `icon ${id} for ${c} is drawn`); // every HA condition has a real symbol
+}
+assert.equal(iconFor("rainy"), iconFor("pouring"));
+assert.equal(fitSize("Hulu", 330, 1650, 140), 330);         // short app names stay huge
+assert.equal(fitSize("Prime Video", 330, 1650, 140), 150);  // long ones shrink to fit
+assert.equal(fitSize("A very long streaming app name", 330, 1650, 140), 140); // never below the minimum
+assert.equal(fitSize("", 330, 1650, 140), 330);
+const withMovie = (extra) => home({ "sensor.jarvis_newest_movie": { state: "x", attributes: { Items: [{ Name: "S", Id: "s", OfficialRating: "PG", ProductionYear: 2010, ...extra }] } } });
+assert.equal(newestMovie(withMovie({ RunTimeTicks: 68400000000 }), cfg).runtime, "1h 54m");
+assert.equal(newestMovie(withMovie({ RunTimeTicks: 8880000000 }), cfg).runtime, "15m");
+assert.equal(newestMovie(withMovie({}), cfg).runtime, ""); // field not in the query: no runtime shown
+const downAt = { ...hass, states: { ...hass.states, "sensor.grocy_status": { ...hass.states["sensor.grocy_status"], last_changed: "2026-12-17T01:31:00Z" } } };
+assert.deepEqual(kumaSummary(downAt).since, ["2026-12-17T01:31:00Z"]);
+assert.deepEqual(appColor("Netflix"), { bg: "#e50914", fg: "#fff" });
+assert.deepEqual(appColor(" hulu "), { bg: "#1ce783", fg: "#031a0d" }); // case and spaces don't matter
+assert.deepEqual(appColor("Some New App"), { bg: "#3a4a60", fg: "#fff" }); // unknown app: neutral badge
+assert.deepEqual(appColor(undefined), { bg: "#3a4a60", fg: "#fff" });
+console.log("home screen v2 checks passed");
+
+// Music card: only while the Echo's Music Assistant player is playing
+const { nowPlaying } = await import("./jarvis-eyes-card.js");
+const ECHO = "media_player.roberto_ai";
+const song = (state, a = {}) => home({ [ECHO]: { state, attributes: { media_title: "Hotel California", media_artist: "Eagles",
+  media_album_name: "Hotel California", media_content_id: "pandora://track/123", entity_picture: "/api/media_player_proxy/x", ...a } } });
+assert.deepEqual(nowPlaying(song("playing"), {}), { title: "Hotel California", artist: "Eagles", album: "Hotel California",
+  source: "Pandora", art: "/api/media_player_proxy/x" });
+assert.deepEqual(activeCards(song("playing"), cfg), ["clock", "weather", "tv", "music", "movie"]);
+for (const st of ["paused", "idle", "off", "unavailable"]) {
+  assert.equal(nowPlaying(song(st), {}), null, st); // paused: no card
+  assert.ok(!activeCards(song(st), cfg).includes("music"), st);
+}
+assert.equal(nowPlaying(home(), {}), null); // no Music Assistant player at all
+assert.equal(nowPlaying(song("playing", { media_title: "" }), {}), null); // nothing to show
+assert.equal(nowPlaying(song("playing", { media_content_id: "tunein://station/s1" }), {}).source, "Radio");
+assert.equal(nowPlaying(song("playing", { media_content_id: "radiobrowser://x" }), {}).source, "Radio");
+assert.equal(nowPlaying(song("playing", { media_content_id: "weird" }), {}).source, "Music"); // unknown source
+assert.equal(nowPlaying(song("playing", { entity_picture: "javascript:alert(1)" }), {}).art, ""); // only HA paths or http(s)
+assert.equal(nowPlaying(song("playing"), { music: "media_player.other" }), null); // follows the configured player
+console.log("music card checks passed");
