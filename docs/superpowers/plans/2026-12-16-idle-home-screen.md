@@ -37,7 +37,7 @@
 - Test: `ha-config/test_home_screen.py`
 
 **Interfaces:**
-- Produces: `sensor.jarvis_newest_movie` — state = movie title or `none`; attributes `item_id`, `rating`, `year`. The card builds the poster URL `<jellyfin>/Items/<item_id>/Images/Primary?maxWidth=400` from its own config key `jellyfin` (set in the Echo's dashboard config on the Pi, never in the repo).
+- Produces: `sensor.jarvis_newest_movie` — state = movie title or `none`; attribute `Items` (Jellyfin's 10 newest movies at PG-13 or lower; REST sensors can't template attributes, checked in HA core rest/schema.py 2026-12-16). The card picks the first item with a non-empty `OfficialRating` via `newestMovie(hass, cfg)` (Task 2) and builds the poster URL `<jellyfin>/Items/<item_id>/Images/Primary?maxWidth=400` from its own config key `jellyfin` (set in the Echo's dashboard config on the Pi, never in the repo).
 
 - [ ] **Step 1: Write the failing test** `test_movie_template` in `ha-config/test_home_screen.py`: load the YAML, take the `rest` sensor's `value_template` and `json_attributes_template`-style poster template, render with jinja2 against fake `value_json`:
   - `{"Items":[{"Name":"Sintel","OfficialRating":"PG","Id":"abc","ProductionYear":2010}]}` → state `Sintel`, attribute `item_id` = `abc`
@@ -63,6 +63,7 @@
   - `activeCards(hass, cfg) -> string[]` from `["clock","weather","homelab","tv","movie"]` in that order; `clock` always; `weather` if state not unavailable/unknown/missing; `homelab` only if `kumaSummary(hass).down.length > 0`; `tv` only if state not in `off, standby, unavailable, unknown` and missing; `movie` only if state exists and ≠ `none`/`unavailable`/`unknown`.
   - `nextIndex(i, n) -> number` = `(i + 1) % n`, `0` when `n <= 0`.
   - `showCards(satState, night, idleSinceMs, nowMs) -> "cards" | "eyes" | "night"`: `night` → `"night"` (unless satellite busy); satellite not `idle` → `"eyes"`; unavailable/unknown/undefined → `"eyes"`; idle less than 30 000 ms → `"eyes"`; else `"cards"`.
+  - `newestMovie(hass, cfg) -> {id, name, rating, year} | null`: first item in the movie sensor's `Items` attribute with a non-empty `OfficialRating`; `null` if none, sensor missing, or config `jellyfin` unset.
   - `RESUME_MS = 30000`, `CARD_MS = 10000`.
 
 - [ ] **Step 1: Write failing asserts** in the test file for every rule above, including Review Focus 1–5 (unavailable satellite → `"eyes"`; weather missing → no `"weather"`; TV `off`/`standby`/`unavailable` → no `"tv"`; Kuma 0 monitors → no `"homelab"`; movie `none` → no `"movie"`), `showCards("idle", false, 0, 29999) === "eyes"`, `showCards("idle", false, 0, 30000) === "cards"`, `showCards("listening", true, 0, 99999) === "eyes"`, `nextIndex(4,5)===0`, `nextIndex(0,0)===0`.
@@ -77,10 +78,10 @@
 - Modify: `card/jarvis-eyes-card.js`, `card/preview.html`
 
 **Interfaces:**
-- Consumes: Task 2 exports; `sensor.jarvis_newest_movie` attributes `item_id`, `rating`, `year`; card config `jellyfin` (base URL; movie card skipped when unset).
+- Consumes: Task 2 exports; `newestMovie(hass, cfg) -> {id, name, rating, year} | null` (Task 2); card config `jellyfin` (base URL; movie card skipped when unset).
 - Produces: host attribute `view` = `cards|eyes|night`; preview `?view=cards&card=<name>`.
 
-- [ ] **Step 1:** Add a `.cards` layer to `HTML` (absolute, full screen, above the SVG) with one section per card name, a `.dots` row, built once. Clock card: time ~140 px, date ≥ 36 px, green dot when Kuma total > 0 and none down. Weather card: now temp + condition, next 3 days from `hass.connection.subscribeMessage(cb, {type: "weather/subscribe_forecast", forecast_type: "daily", entity_id})` (subscribe once in `connectedCallback`/first hass, unsubscribe in `disconnectedCallback`). Homelab card: red, "N down" + names. TV card: "Family Room TV" + app (`source` attribute, else state). Movie card: one reused `<img>` (URL from config `jellyfin` + `item_id`) (src only changes when the URL changes) + title + year + rating.
+- [ ] **Step 1:** Add a `.cards` layer to `HTML` (absolute, full screen, above the SVG) with one section per card name, a `.dots` row, built once. Clock card: time ~140 px, date ≥ 36 px, green dot when Kuma total > 0 and none down. Weather card: now temp + condition, next 3 days from `hass.connection.subscribeMessage(cb, {type: "weather/subscribe_forecast", forecast_type: "daily", entity_id})` (subscribe once in `connectedCallback`/first hass, unsubscribe in `disconnectedCallback`). Homelab card: red, "N down" + names. TV card: "Family Room TV" + app (`source` attribute, else state). Movie card: one reused `<img>` (URL from config `jellyfin` + movie `id`) (src only changes when the URL changes) + title + year + rating.
 - [ ] **Step 2:** In `set hass`, compute `view` via `showCards` (track `_idleSince` when satellite state becomes `idle`); set host attribute; CSS: `:host([view=cards]) .cards {opacity:1}`, `transition: opacity .3s`; `:host([view=cards]) .eye {animation-play-state: paused}`; `_blink`/`_glance` return early unless `view=eyes`. `night` view shows only a dim clock (opacity ≤ .35).
 - [ ] **Step 3:** Rotation: one tracked timeout (`_later`) every `CARD_MS`; recompute `activeCards` each step; fade by toggling a `.on` class; dots mirror the list. Whole `.cards` layer `pointerup` → next card now and restart the 10 s timer. When view leaves `cards`, stop rotating; when it returns, start at the clock.
 - [ ] **Step 4:** 3 AM reload: in `connectedCallback`, `_later(() => location.reload(), msUntilNext3am)` using `hass.config.time_zone`-independent local math is fine (dashcast may run UTC: compute from `toLocaleString` with the HA time zone).

@@ -1,0 +1,21 @@
+# Appended to Home Assistant's configuration.yaml (Jarvis idle home screen, 2026-12-16).
+# Newest family-safe movie for the Echo's movie card. The URL and key live in secrets.yaml:
+#   jellyfin_newest_movie_url: '<jellyfin base>/Items?<NEWEST_MOVIE_QUERY in test_home_screen.py>'
+#   jellyfin_ha_auth: 'MediaBrowser Token="<api key>"'
+rest:
+  - resource: !secret jellyfin_newest_movie_url
+    headers:
+      Authorization: !secret jellyfin_ha_auth
+    scan_interval: 1800
+    timeout: 10
+    sensor:
+      - name: Jarvis newest movie
+        unique_id: jarvis_newest_movie
+        icon: mdi:movie-open
+        # Jellyfin already drops anything above PG-13; unrated items are skipped here too.
+        value_template: >
+          {% set safe = (value_json.Items or []) | selectattr('OfficialRating', 'defined')
+             | rejectattr('OfficialRating', 'eq', '') | list %}
+          {{ safe[0].Name if safe else 'none' }}
+        json_attributes:
+          - Items
