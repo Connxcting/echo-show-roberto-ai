@@ -141,7 +141,7 @@ svg { flex:1; width:100%; min-height:0; }
 .card { position:absolute; inset:0 0 70px; display:flex; flex-direction:column; align-items:center;
   justify-content:center; gap:18px; opacity:0; transition:opacity .3s; text-align:center; padding:0 60px; }
 .card.on { opacity:1; }
-:host([view=night]) .card.on { opacity:.3; }
+:host([view=night]) .card.on { opacity:.4; } /* dim but still 3.4:1, readable from bed */
 :host([view=night]) .dots, :host([view=night]) .okdot { display:none; }
 .label { font-size:34px; color:#8fa3b8; letter-spacing:.04em; }
 .huge { font-size:140px; font-weight:300; line-height:1; font-variant-numeric:tabular-nums; }
@@ -158,7 +158,7 @@ svg { flex:1; width:100%; min-height:0; }
 .movie .info { display:flex; flex-direction:column; gap:16px; align-items:flex-start; text-align:left; max-width:640px; }
 .movie .big { font-size:72px; }
 .dots { position:absolute; left:0; right:0; bottom:28px; display:flex; justify-content:center; gap:14px; }
-.dots i { width:12px; height:12px; border-radius:50%; background:#ffffff44; }
+.dots i { width:12px; height:12px; border-radius:50%; background:#ffffff60; } /* 3.4:1 on the background */
 .dots i.on { background:#fff; }
 `;
 
