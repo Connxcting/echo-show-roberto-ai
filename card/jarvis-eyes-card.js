@@ -94,16 +94,18 @@ const CONDITIONS = { partlycloudy: "Partly cloudy", "clear-night": "Clear", ligh
   "lightning-rainy": "Storms", "snowy-rainy": "Sleet", windy: "Windy", "windy-variant": "Windy",
   exceptional: "Alert" };
 
+const condText = (c) => (c ? CONDITIONS[c] || c.charAt(0).toUpperCase() + c.slice(1) : "");
+
 function weatherText(st) {
   if (!st || st.state === "unavailable") return "";
   const a = st.attributes || {};
   const t = a.temperature;
-  const cond = CONDITIONS[st.state] || st.state.charAt(0).toUpperCase() + st.state.slice(1);
+  const cond = condText(st.state);
   return t === undefined ? cond : `${Math.round(t)}${a.temperature_unit || "°"}  ${cond}`;
 }
 
 const STYLE = `
-:host { display:block; height:100vh; background:#05070b; color:#8fa3b8; overflow:hidden;
+:host { display:block; position:relative; height:100vh; background:#05070b; color:#8fa3b8; overflow:hidden;
   font-family: system-ui, sans-serif; --eye:#3fe0ff; --glow:18px; --open:1; --s:1; --lx:0px; --ly:0px; }
 .wrap { height:100%; display:flex; flex-direction:column; }
 svg { flex:1; width:100%; min-height:0; }
@@ -130,6 +132,34 @@ svg { flex:1; width:100%; min-height:0; }
 .side { display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
 .pi { font-size:24px; color:#6f8295; }
 .pi.hot { color:#ffb547; }
+/* Home screen cards: one layer over the eyes, built once, sections faded in and out */
+.cards { position:absolute; inset:0; background:#05070b; opacity:0; pointer-events:none; transition:opacity .3s;
+  color:#e8f0f7; touch-action:manipulation; }
+:host([view=cards]) .cards, :host([view=night]) .cards { opacity:1; pointer-events:auto; }
+:host([view=cards]) .wrap, :host([view=night]) .wrap { visibility:hidden; }
+:host([view=cards]) .eye, :host([view=night]) .eye { animation-play-state:paused; }
+.card { position:absolute; inset:0 0 70px; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:18px; opacity:0; transition:opacity .3s; text-align:center; padding:0 60px; }
+.card.on { opacity:1; }
+:host([view=night]) .card.on { opacity:.3; }
+:host([view=night]) .dots, :host([view=night]) .okdot { display:none; }
+.label { font-size:34px; color:#8fa3b8; letter-spacing:.04em; }
+.huge { font-size:140px; font-weight:300; line-height:1; font-variant-numeric:tabular-nums; }
+.big { font-size:96px; font-weight:300; line-height:1.05; }
+.mid { font-size:44px; color:#c3d1de; }
+.okdot { width:22px; height:22px; border-radius:50%; background:#5fe39a; box-shadow:0 0 14px #5fe39a; }
+.okdot.hide { visibility:hidden; }
+.days { display:flex; gap:70px; margin-top:20px; }
+.day { display:flex; flex-direction:column; gap:6px; font-size:32px; color:#c3d1de; }
+.day b { font-size:40px; color:#e8f0f7; font-weight:500; }
+.card.bad .big { color:#ff6b6b; }
+.movie { flex-direction:row; gap:56px; }
+.movie img { height:560px; max-width:380px; object-fit:contain; border-radius:14px; }
+.movie .info { display:flex; flex-direction:column; gap:16px; align-items:flex-start; text-align:left; max-width:640px; }
+.movie .big { font-size:72px; }
+.dots { position:absolute; left:0; right:0; bottom:28px; display:flex; justify-content:center; gap:14px; }
+.dots i { width:12px; height:12px; border-radius:50%; background:#ffffff44; }
+.dots i.on { background:#fff; }
 `;
 
 const HTML = `<style>${STYLE}</style><div class="wrap">
@@ -137,7 +167,15 @@ const HTML = `<style>${STYLE}</style><div class="wrap">
   <rect class="eye" x="240" y="150" width="170" height="260" rx="85"/>
   <rect class="eye" x="590" y="150" width="170" height="260" rx="85"/>
 </svg>
-<div class="strip"><span class="time"></span><span class="weather"></span><span class="side"><span class="kuma"></span><span class="pi"></span></span></div></div>`;
+<div class="strip"><span class="time"></span><span class="weather"></span><span class="side"><span class="kuma"></span><span class="pi"></span></span></div></div>
+<div class="cards" aria-label="Home screen">
+  <section class="card" data-card="clock"><div class="huge c-time"></div><div class="mid c-date"></div><div class="okdot" title="Homelab all up"></div></section>
+  <section class="card" data-card="weather"><div class="big w-now"></div><div class="days"></div></section>
+  <section class="card bad" data-card="homelab"><div class="label">HOMELAB</div><div class="big h-count"></div><div class="mid h-names"></div></section>
+  <section class="card" data-card="tv"><div class="label">FAMILY ROOM TV</div><div class="big t-app"></div></section>
+  <section class="card movie" data-card="movie"><img alt="" decoding="async"><div class="info"><div class="label">NEWEST MOVIE</div><div class="big m-name"></div><div class="mid m-meta"></div></div></section>
+  <div class="dots"></div>
+</div>`;
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -148,7 +186,11 @@ class JarvisEyesCard extends Base {
 
   set hass(hass) {
     this._hass = hass;
-    if (!this.shadowRoot) { this.attachShadow({ mode: "open" }).innerHTML = HTML; }
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: "open" }).innerHTML = HTML;
+      this.shadowRoot.querySelector(".cards").addEventListener("pointerup", () => this._skip(), { passive: true });
+      this._loadedAt = Date.now();
+    }
     const c = this._cfg || DEFAULTS;
     const night = hass.states[c.night] && hass.states[c.night].state === "on";
     const sat = hass.states[c.satellite];
@@ -166,7 +208,109 @@ class JarvisEyesCard extends Base {
     const p = piSummary(hass, c);
     this._setText(".pi", p.text);
     this.shadowRoot.querySelector(".pi").classList.toggle("hot", p.hot);
+    const satState = sat && sat.state;
+    if (satState !== this._satState) { // remember when Jarvis went quiet; a fresh page counts as long ago
+      this._idleSince = this._satState === undefined ? 0 : Date.now();
+      this._satState = satState;
+    }
+    this._night = night;
+    this._fillCards(hass, c, k);
+    this._subscribeForecast();
     this._tick();
+  }
+
+  _fillCards(hass, c, k) {
+    const s = hass.states;
+    this.shadowRoot.querySelector(".okdot").classList.toggle("hide", !(k.total > 0 && k.down.length === 0));
+    const w = s[c.weather];
+    this._setText(".w-now", weatherText(w));
+    this._setText(".h-count", k.down.length ? `${k.down.length} down` : "");
+    this._setText(".h-names", k.down.join(", "));
+    const tv = s[c.tv];
+    this._setText(".t-app", tv ? (tv.attributes || {}).source || condText(tv.state) : "");
+    const m = newestMovie(hass, c);
+    if (m) {
+      this._setText(".m-name", m.name || "");
+      this._setText(".m-meta", [m.year, m.rating].filter(Boolean).join("  ·  "));
+      const img = this.shadowRoot.querySelector(".movie img");
+      const src = `${c.jellyfin.replace(/\/$/, "")}/Items/${encodeURIComponent(m.id)}/Images/Primary?maxWidth=400`;
+      if (img.getAttribute("src") !== src) img.setAttribute("src", src); // one reused image, reloaded only on change
+    }
+    this._renderDays();
+  }
+
+  _renderDays() {
+    const days = (this._forecast || []).slice(1, 4); // [0] is today, already on the "now" line
+    const key = JSON.stringify(days.map((d) => [d.datetime, d.condition, d.temperature, d.templow]));
+    if (key === this._daysKey) return;
+    this._daysKey = key;
+    const tz = this._hass && this._hass.config && this._hass.config.time_zone;
+    const box = this.shadowRoot.querySelector(".days");
+    box.replaceChildren(...days.map((d) => {
+      const el = document.createElement("div");
+      el.className = "day";
+      const name = document.createElement("b");
+      name.textContent = new Date(d.datetime).toLocaleDateString([], { weekday: "short", timeZone: tz });
+      const hi = Math.round(d.temperature), lo = d.templow === undefined ? "" : ` / ${Math.round(d.templow)}°`;
+      el.append(name, `${condText(d.condition)}`, document.createElement("br"), `${hi}°${lo}`);
+      return el;
+    }));
+  }
+
+  _subscribeForecast() {
+    const conn = this._hass && this._hass.connection;
+    if (this._unsubForecast || !conn || !conn.subscribeMessage || !this.isConnected) return;
+    const entity = (this._cfg || DEFAULTS).weather;
+    this._unsubForecast = conn.subscribeMessage((msg) => { this._forecast = msg.forecast || []; this._renderDays(); },
+      { type: "weather/subscribe_forecast", forecast_type: "daily", entity_id: entity })
+      .catch(() => { this._unsubForecast = undefined; }); // no forecast: the card just shows "now"
+  }
+
+  _updateView() {
+    const now = Date.now();
+    const view = showCards(this._satState, this._night, this._idleSince || 0, now);
+    if (view === "eyes" && this._satState === "idle") { // come back to the cards when the 30 s are up
+      this._once("resume", () => this._updateView(), RESUME_MS - (now - this._idleSince) + 50);
+    }
+    if (this.getAttribute("view") === view) return;
+    this.setAttribute("view", view);
+    this._cancel("rotate");
+    this._idx = 0; // always start at the clock
+    this._showCard();
+    if (view === "cards") this._once("rotate", () => this._rotate(), CARD_MS);
+  }
+
+  _rotate() {
+    this._idx = nextIndex(this._idx || 0, activeCards(this._hass, this._cfg).length);
+    this._showCard();
+    this._once("rotate", () => this._rotate(), CARD_MS);
+  }
+
+  _showCard() {
+    const night = this.getAttribute("view") === "night";
+    const list = night ? ["clock"] : activeCards(this._hass, this._cfg);
+    if (this._idx >= list.length) this._idx = 0;
+    const name = list[this._idx];
+    for (const sec of this.shadowRoot.querySelectorAll(".card")) sec.classList.toggle("on", sec.dataset.card === name);
+    const dots = this.shadowRoot.querySelector(".dots");
+    if (dots.children.length !== list.length) dots.replaceChildren(...list.map(() => document.createElement("i")));
+    [...dots.children].forEach((d, i) => d.classList.toggle("on", i === this._idx));
+  }
+
+  _skip() {
+    if (this.getAttribute("view") !== "cards") return;
+    this._cancel("rotate");
+    this._rotate();
+  }
+
+  _once(name, fn, ms) { // one named timer at a time, so nothing stacks up over days
+    this._cancel(name);
+    this._named = this._named || {};
+    this._named[name] = setTimeout(() => { delete this._named[name]; fn(); }, Math.max(0, ms));
+  }
+
+  _cancel(name) {
+    if (this._named && this._named[name]) { clearTimeout(this._named[name]); delete this._named[name]; }
   }
 
   _setText(sel, text) {
@@ -177,7 +321,15 @@ class JarvisEyesCard extends Base {
   _tick() {
     if (!this._hass || !this.shadowRoot) return;
     const tz = this._hass.config && this._hass.config.time_zone; // dashcast's browser may run in UTC
-    this._setText(".time", new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: tz }));
+    const now = new Date();
+    const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: tz });
+    this._setText(".time", time);
+    this._setText(".c-time", time.replace(/\s?[AP]M$/i, ""));
+    this._setText(".c-date", now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", timeZone: tz }));
+    // Nightly fresh page at 3 AM (HA time) so a long-running kiosk can't slowly fill its memory
+    const hm = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz });
+    if (hm === "03:00" && Date.now() - (this._loadedAt || 0) > 3600000 && typeof location !== "undefined") location.reload();
+    this._updateView();
   }
 
   _later(fn, ms) { // every timeout is tracked so disconnect stops all of them
@@ -198,9 +350,15 @@ class JarvisEyesCard extends Base {
     clearInterval(this._clock);
     for (const t of this._timers || []) clearTimeout(t);
     this._timers = new Set();
+    for (const name of Object.keys(this._named || {})) this._cancel(name);
+    this.removeAttribute("view"); // so reconnecting starts the cards again
+    const unsub = this._unsubForecast;
+    this._unsubForecast = undefined;
+    if (unsub) unsub.then((f) => f && f()).catch(() => {});
   }
 
   _blink() {
+    if (this.getAttribute("view") !== "eyes") return; // eyes hidden: don't animate behind the cards
     const m = this.getAttribute("mood");
     if (!["idle", "listening", "worried"].includes(m)) return;
     this.classList.add("blink");
@@ -209,7 +367,7 @@ class JarvisEyesCard extends Base {
   }
 
   _glance() {
-    if (this.getAttribute("mood") !== "idle") return;
+    if (this.getAttribute("mood") !== "idle" || this.getAttribute("view") !== "eyes") return;
     const pick = (opts) => opts[Math.floor(Math.random() * opts.length)];
     this.style.setProperty("--lx", `${pick([-70, -40, 40, 70])}px`);
     this.style.setProperty("--ly", `${pick([-25, 0, 0, 20])}px`);

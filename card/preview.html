@@ -5,10 +5,17 @@
 import "./jarvis-eyes-card.js";
 const q = new URLSearchParams(location.search).get("mood") || "idle";
 const sat = { idle: "idle", worried: "idle", night: "idle", listening: "listening", processing: "processing", responding: "responding", offline: "unavailable" }[q];
+// Home screen: idle shows the cards at once. ?card=weather|homelab|tv|movie jumps to a card,
+// ?jellyfin=<base url> shows a real poster (keep that URL out of the repo), ?tv=off hides the TV card.
+const params = new URLSearchParams(location.search);
 const card = document.createElement("jarvis-eyes-card");
-card.setConfig({});
+card.setConfig({ jellyfin: params.get("jellyfin") || "" });
 document.body.append(card);
+const day = (n, condition, temperature, templow) =>
+  ({ datetime: new Date(Date.now() + n * 864e5).toISOString(), condition, temperature, templow });
+const forecast = [day(0, "sunny", 64, 45), day(1, "partlycloudy", 66, 47), day(2, "rainy", 58, 50), day(3, "sunny", 70, 49)];
 card.hass = {
+  connection: { subscribeMessage: (cb) => { setTimeout(() => cb({ type: "daily", forecast }), 0); return Promise.resolve(() => {}); } },
   config: { time_zone: "America/Chicago" },
   entities: { "sensor.grocy_status": { platform: "uptime_kuma" }, "sensor.vaultwarden_status": { platform: "uptime_kuma" } },
   states: {
@@ -20,6 +27,11 @@ card.hass = {
     "sensor.system_monitor_processor_temperature": { state: q === "offline" ? "165" : "101.48", attributes: { unit_of_measurement: "°F" } },
     "sensor.system_monitor_processor_use": { state: "12", attributes: {} },
     "sensor.system_monitor_memory_usage": { state: "62.1", attributes: {} },
+    "media_player.family_room_tv": { state: params.get("tv") || "on", attributes: { source: "Hulu" } },
+    "sensor.jarvis_newest_movie": { state: "Sintel", attributes: { Items: [
+      { Name: "Sintel", Id: params.get("movie") || "4d9bae7ba369f70422265cc2c7634e95", OfficialRating: "PG", ProductionYear: 2010 }] } },
   },
 };
+const want = params.get("card");
+if (want) for (let i = 0; i < 5 && card.shadowRoot.querySelector(".card.on")?.dataset.card !== want; i++) card._skip();
 </script></body></html>
